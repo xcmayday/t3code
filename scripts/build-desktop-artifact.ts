@@ -68,6 +68,15 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = "com.t3tools.t3code";
+const SIDE_BY_SIDE_DESKTOP_APP_ID = "com.t3tools.t3code.custom";
+const SIDE_BY_SIDE_DESKTOP_PACKAGE_NAME = "t3code-custom";
+const SIDE_BY_SIDE_DESKTOP_PRODUCT_NAME = "T3 Code Custom";
+const SIDE_BY_SIDE_DESKTOP_IDENTITY = {
+  displayName: SIDE_BY_SIDE_DESKTOP_PRODUCT_NAME,
+  homeDirName: ".t3-custom",
+  userDataDirName: "t3code-custom",
+  appUserModelId: SIDE_BY_SIDE_DESKTOP_APP_ID,
+} as const;
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -194,6 +203,7 @@ interface BuildCliInput {
   readonly mockUpdates: Option.Option<boolean>;
   readonly mockUpdateServerPort: Option.Option<number>;
   readonly wslRuntime: Option.Option<string>;
+  readonly sideBySide: Option.Option<boolean>;
 }
 
 function detectHostBuildPlatform(hostPlatform: string): typeof BuildPlatform.Type | undefined {
@@ -991,6 +1001,7 @@ interface ResolvedBuildOptions {
   readonly mockUpdates: boolean;
   readonly mockUpdateServerPort: number | undefined;
   readonly wslRuntime: string | undefined;
+  readonly sideBySide: boolean;
 }
 
 interface StagePackageJson {
@@ -998,6 +1009,7 @@ interface StagePackageJson {
   readonly version: string;
   readonly buildVersion: string;
   readonly t3codeCommitHash: string;
+  readonly t3codeSideBySide?: typeof SIDE_BY_SIDE_DESKTOP_IDENTITY;
   readonly t3codeWebAuthn?: MacWebAuthnEntitlements;
   readonly private: true;
   readonly packageManager: string;
@@ -1799,6 +1811,7 @@ const BuildEnvConfig = Config.all({
   mockUpdates: Config.Boolean("T3CODE_DESKTOP_MOCK_UPDATES").pipe(Config.withDefault(false)),
   mockUpdateServerPort: Config.String("T3CODE_DESKTOP_MOCK_UPDATE_SERVER_PORT").pipe(Config.option),
   wslRuntime: Config.String("T3CODE_DESKTOP_WSL_RUNTIME").pipe(Config.option),
+  sideBySide: Config.Boolean("T3CODE_DESKTOP_SIDE_BY_SIDE").pipe(Config.withDefault(false)),
 });
 
 const MockUpdateServerPortSchema = Schema.NumberFromString.check(
@@ -1891,6 +1904,7 @@ export const resolveBuildOptions = Effect.fn("resolveBuildOptions")(function* (
 
   const wslRuntime =
     Option.getOrUndefined(input.wslRuntime) ?? Option.getOrUndefined(env.wslRuntime);
+  const sideBySide = resolveBooleanFlag(input.sideBySide, env.sideBySide);
 
   return {
     platform,
@@ -1905,6 +1919,7 @@ export const resolveBuildOptions = Effect.fn("resolveBuildOptions")(function* (
     mockUpdates,
     mockUpdateServerPort,
     wslRuntime,
+    sideBySide,
   } satisfies ResolvedBuildOptions;
 });
 
@@ -2937,7 +2952,8 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
   return `${trimmed.slice(0, versionSeparator)}/${trimmed.slice(versionSeparator + 1)}`;
 }
 
-export function resolveDesktopProductName(version: string): string {
+export function resolveDesktopProductName(version: string, sideBySide = false): string {
+  if (sideBySide) return SIDE_BY_SIDE_DESKTOP_PRODUCT_NAME;
   return resolveDesktopUpdateChannel(version) === "nightly"
     ? "T3 Code (Nightly)"
     : (desktopPackageJson.productName ?? "T3 Code");
@@ -2959,12 +2975,15 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
   officeUnpack: readonly string[] = [],
+  sideBySide = false,
 ) {
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
-    appId: DESKTOP_APP_ID,
-    productName: resolveDesktopProductName(version),
-    artifactName: "T3-Code-${version}-${arch}.${ext}",
+    appId: sideBySide ? SIDE_BY_SIDE_DESKTOP_APP_ID : DESKTOP_APP_ID,
+    productName: resolveDesktopProductName(version, sideBySide),
+    artifactName: sideBySide
+      ? "T3-Code-Custom-${version}-${arch}.${ext}"
+      : "T3-Code-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -3008,7 +3027,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   const updateChannel = resolveDesktopUpdateChannel(version);
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
-  if (!isDesktopPreviewVersion(version)) {
+  if (!sideBySide && !isDesktopPreviewVersion(version)) {
     const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
     if (publishConfig) {
       buildConfig.publish = [publishConfig];
@@ -3086,7 +3105,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       // Finder caches DMG backgrounds by volume name; give each installer its own.
-      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      title: `${resolveDesktopProductName(version, sideBySide)} ${version} Installer`,
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
@@ -3163,6 +3182,12 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.nsis = {
       differentialPackage: true,
       include: "apps/desktop/resources/installer.nsh",
+      ...(sideBySide
+        ? {
+            shortcutName: SIDE_BY_SIDE_DESKTOP_PRODUCT_NAME,
+            uninstallDisplayName: `${SIDE_BY_SIDE_DESKTOP_PRODUCT_NAME} \${version}`,
+          }
+        : {}),
     };
     const winConfig: Record<string, unknown> = {
       target: [target],
@@ -3418,7 +3443,8 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       const entryPath = path.join(directory, name);
       const kind = yield* resolveEntryType(fs, entryPath, type);
       if (kind === "Directory") {
-        pendingDirectories.push(entryPath);
+        // Prepared bytecode is generated after pack and is not part of the NSIS loose-file budget.
+        if (name !== "server-compile-cache") pendingDirectories.push(entryPath);
       } else if (kind === "File") {
         count += 1;
       }
@@ -4239,10 +4265,11 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    name: "t3code",
+    name: options.sideBySide ? SIDE_BY_SIDE_DESKTOP_PACKAGE_NAME : "t3code",
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
+    ...(options.sideBySide ? { t3codeSideBySide: SIDE_BY_SIDE_DESKTOP_IDENTITY } : {}),
     // Read by apps/desktop/src/preview/Passkeys.ts; must match the signed entitlements.
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
     private: true,
@@ -4269,6 +4296,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,
       options.platform === "mac" ? yield* macOfficeUnpackPatterns(repoRoot, stageAppDir) : [],
+      options.sideBySide,
     ),
     dependencies: stageDependencies,
     devDependencies: {
@@ -4444,7 +4472,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   if (options.platform === "win") {
     yield* validateWindowsPackagedPayload({
       stageDistDir,
-      appExecutableName: `${resolveDesktopProductName(appVersion)}.exe`,
+      appExecutableName: `${resolveDesktopProductName(appVersion, options.sideBySide)}.exe`,
       targetArch: options.arch,
       expectWslRuntime: bundlesWslRuntime({
         platform: options.platform,
@@ -4580,6 +4608,12 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
   wslRuntime: Flag.String("wsl-runtime").pipe(
     Flag.withDescription(
       "Path to the Linux CLI release archive (t3-<version>-linux-x64.tar.gz) to embed as the WSL runtime of a Windows build (env: T3CODE_DESKTOP_WSL_RUNTIME).",
+    ),
+    Flag.optional,
+  ),
+  sideBySide: Flag.Boolean("side-by-side").pipe(
+    Flag.withDescription(
+      "Build an independently identified desktop app that can install beside official T3 Code (env: T3CODE_DESKTOP_SIDE_BY_SIDE).",
     ),
     Flag.optional,
   ),

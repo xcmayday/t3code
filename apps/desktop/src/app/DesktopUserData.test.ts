@@ -6,6 +6,29 @@ import * as Path from "effect/Path";
 
 import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
 
+it.effect("uses a packaged side-by-side profile instead of the shared V2 directory", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-custom-profile-" });
+    const override = path.join(directory, "t3code-custom");
+    yield* fs.makeDirectory(path.join(directory, "t3code-v2"), { recursive: true });
+    yield* fs.writeFileString(path.join(directory, "t3code-v2", "Local State"), "official");
+    const resolved = yield* resolveUserDataPath({
+      appDataDirectory: directory,
+      userDataDirectoryOverride: override,
+      isDevelopment: false,
+      platform: "win32",
+    });
+    assert.equal(resolved, override);
+    assert.equal(
+      yield* fs.readFileString(path.join(directory, "t3code-v2", "Local State")),
+      "official",
+    );
+    assert.isFalse(yield* fs.exists(path.join(override, "Local State")));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect.each(["t3code", "T3 Code (Alpha)"])(
   "preserves Windows credential keys from %s without copying browser databases",
   (sourceName) =>

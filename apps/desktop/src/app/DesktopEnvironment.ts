@@ -14,6 +14,7 @@ import * as Path from "effect/Path";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
 import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
+import { readPackagedDesktopSideBySideIdentity } from "./DesktopSideBySideIdentity.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import { CLIENT_SETTINGS_FILE_NAME } from "@t3tools/shared/clientSettingsFile";
@@ -77,6 +78,7 @@ export class DesktopEnvironment extends Context.Service<
     readonly otlpProtocol: OtlpProtocol;
     readonly branding: DesktopAppBranding;
     readonly displayName: string;
+    readonly sideBySide: boolean;
     readonly appUserModelId: string;
     readonly linuxDesktopEntryName: string;
     readonly linuxApplicationsDir: string;
@@ -175,9 +177,18 @@ const make = Effect.fn("desktop.environment.make")(function* (
     isDevelopment,
     appVersion: input.appVersion,
   });
-  const displayName = branding.displayName;
+  const sideBySideIdentity = readPackagedDesktopSideBySideIdentity({
+    isPackaged: input.isPackaged,
+    appPath: input.appPath,
+    joinPath: path.join,
+  });
+  const displayName = sideBySideIdentity?.displayName ?? branding.displayName;
+  const resolvedBaseDir =
+    sideBySideIdentity !== undefined && Option.isNone(config.t3Home)
+      ? path.join(homeDirectory, sideBySideIdentity.homeDirName)
+      : baseDir;
   const stateDir = resolveDesktopStateDir({
-    baseDir,
+    baseDir: resolvedBaseDir,
     isDevelopment,
     joinPath: path.join,
     t3Home: config.t3Home,
@@ -187,6 +198,14 @@ const make = Effect.fn("desktop.environment.make")(function* (
     "applications",
   );
   const resourcesPath = input.resourcesPath;
+  const configuredUserDataDirectory = Option.getOrUndefined(config.userDataDirectoryOverride);
+  const userDataDirectoryOverride =
+    configuredUserDataDirectory ??
+    (isDevelopment
+      ? undefined
+      : sideBySideIdentity === undefined
+        ? undefined
+        : path.join(appDataDirectory, sideBySideIdentity.userDataDirName));
 
   return DesktopEnvironment.of({
     path,
@@ -200,10 +219,8 @@ const make = Effect.fn("desktop.environment.make")(function* (
     resourcesPath,
     homeDirectory,
     appDataDirectory,
-    userDataDirectoryOverride: isDevelopment
-      ? Option.getOrUndefined(config.userDataDirectoryOverride)
-      : undefined,
-    baseDir,
+    userDataDirectoryOverride,
+    baseDir: resolvedBaseDir,
     configuredT3Home: config.t3Home,
     stateDir,
     desktopSettingsPath: path.join(stateDir, "desktop-settings.json"),
@@ -236,8 +253,12 @@ const make = Effect.fn("desktop.environment.make")(function* (
     otlpProtocol: config.otlpProtocol,
     branding,
     displayName,
-    appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
+    sideBySide: sideBySideIdentity !== undefined,
+    appUserModelId: Option.getOrElse(
+      config.appUserModelIdOverride,
+      () =>
+        sideBySideIdentity?.appUserModelId ??
+        (isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code"),
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,

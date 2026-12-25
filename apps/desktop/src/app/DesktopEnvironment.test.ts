@@ -2,7 +2,9 @@ import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
@@ -71,5 +73,42 @@ describe("DesktopEnvironment", () => {
       assert.equal(development.stateDir, "/Users/alice/.t3/dev");
       assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
     }),
+  );
+
+  it.effect("isolates a packaged side-by-side install from the default T3 home and profile", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const appPath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-side-by-side-" });
+      yield* fs.writeFileString(
+        path.join(appPath, "package.json"),
+        JSON.stringify({
+          t3codeSideBySide: {
+            displayName: "T3 Code Custom",
+            homeDirName: ".t3-custom",
+            userDataDirName: "t3code-custom",
+            appUserModelId: "com.t3tools.t3code.custom",
+          },
+        }),
+      );
+      const environment = yield* makeEnvironment({
+        platform: "win32",
+        isPackaged: true,
+        homeDirectory: "C:\\Users\\alice",
+        appPath,
+        resourcesPath: path.join(appPath, "resources"),
+      });
+      const join = environment.path.join;
+
+      assert.equal(environment.sideBySide, true);
+      assert.equal(environment.displayName, "T3 Code Custom");
+      assert.equal(environment.baseDir, join("C:\\Users\\alice", ".t3-custom"));
+      assert.equal(environment.stateDir, join("C:\\Users\\alice", ".t3-custom", "userdata"));
+      assert.equal(
+        environment.userDataDirectoryOverride,
+        join("C:\\Users\\alice", "AppData", "Roaming", "t3code-custom"),
+      );
+      assert.equal(environment.appUserModelId, "com.t3tools.t3code.custom");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
