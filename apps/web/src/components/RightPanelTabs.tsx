@@ -48,6 +48,7 @@ import {
   ChevronRight,
   FileDiff,
   Files,
+  History,
   Globe2,
   MessagesSquare,
   Plus,
@@ -175,6 +176,7 @@ export interface RightPanelTabsProps {
   onAddBrowserInProfile: (profileId: string) => void;
   onAddTerminal: () => void;
   onAddDiff: () => void;
+  onAddHistory: () => void;
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
@@ -186,6 +188,7 @@ export interface RightPanelTabsProps {
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
+  historyAvailable: boolean;
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
@@ -218,6 +221,7 @@ const SURFACE_DISABLED_REASONS = {
   terminal: msg("Terminal surfaces are only available from a project thread."),
   files: msg("Files are only available when a project is open."),
   diff: msg("Diff is only available for server threads in Git repositories."),
+  history: msg("History is only available for Git repositories."),
   pullRequest: msg("This thread's branch has no pull request yet."),
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
@@ -246,6 +250,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
   terminal: msg("Available when a project is open."),
   files: msg("Available when a project is open."),
   diff: msg("Available for Git repositories."),
+  history: msg("Available for Git repositories."),
   pullRequest: msg("No pull request on this branch yet."),
   pullRequests: msg("No linked items available."),
   device: msg("Available from a thread."),
@@ -370,6 +375,7 @@ function RightPanelEmptyState(props: {
   browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   onAddTerminal: () => void;
   onAddDiff: () => void;
+  onAddHistory: () => void;
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
@@ -381,6 +387,7 @@ function RightPanelEmptyState(props: {
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
+  historyAvailable: boolean;
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
@@ -425,6 +432,14 @@ function RightPanelEmptyState(props: {
       available: props.diffAvailable,
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.diff),
       onClick: props.onAddDiff,
+    },
+    {
+      label: msg("History"),
+      icon: History,
+      shortcut: "H",
+      available: props.historyAvailable,
+      disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.history),
+      onClick: props.onAddHistory,
     },
     {
       label: msg("Pull request"),
@@ -663,6 +678,8 @@ function surfaceTitle(
   switch (surface.kind) {
     case "diff":
       return resolve(msg("Diff"));
+    case "history":
+      return resolve(msg("History"));
     case "files":
       return resolve(msg("Files"));
     case "file":
@@ -759,6 +776,8 @@ function SurfaceIcon({
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
       return <FileDiff className="size-3 shrink-0" />;
+    case "history":
+      return <History className="size-3 shrink-0" />;
     case "files":
       return <Files className="size-3 shrink-0" />;
     case "file":
@@ -1401,6 +1420,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onClick: props.onAddDiff,
     },
     {
+      label: msg("History"),
+      icon: History,
+      shortcut: "H",
+      available: props.historyAvailable,
+      disabledReason: messages(SURFACE_DISABLED_REASONS.history),
+      onClick: props.onAddHistory,
+    },
+    {
       label: msg("Pull request"),
       icon: PullRequestGlyph.pullRequest,
       shortcut: "P",
@@ -1992,6 +2019,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             browserProfiles={browserProfiles}
             onAddTerminal={props.onAddTerminal}
             onAddDiff={props.onAddDiff}
+            onAddHistory={props.onAddHistory}
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
@@ -2001,6 +2029,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}
+            historyAvailable={props.historyAvailable}
             filesAvailable={props.filesAvailable}
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}

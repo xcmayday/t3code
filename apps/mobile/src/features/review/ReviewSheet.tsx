@@ -7,6 +7,7 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { getReviewSectionIdForCheckpoint, type ReviewSectionItem } from "./reviewModel";
+import { GitHistorySheet } from "./GitHistorySheet";
 import { useReviewHeaderPresentation } from "./useReviewHeaderPresentation";
 import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
 import {
@@ -48,6 +49,8 @@ import {
   useWorkspacePaneState,
 } from "../layout/AdaptiveWorkspaceLayout";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
+import { useAtomValue } from "@effect/atom-react";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { useReviewCacheForThread } from "./reviewState";
 import {
   isNativeReviewDiffDrawEvent,
@@ -82,6 +85,8 @@ function ReviewHeader(
     readonly fileFilter: ReturnType<typeof useHideTestFilesPreference>;
     readonly onSelectSection: (sectionId: string) => void;
     readonly onReturnToThread: () => void;
+    readonly onOpenHistory: () => void;
+    readonly historyAvailable: boolean;
   },
 ) {
   const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
@@ -139,6 +144,15 @@ function ReviewHeader(
                         gt({ context: "diff section: working tree" })`Uncommitted`,
                       ),
                       sectionAction(props.sectionMenu.latestTurn, gt`Latest turn`),
+                      ...(props.historyAvailable
+                        ? [
+                            {
+                              id: "history",
+                              title: gt`History`,
+                              onPress: props.onOpenHistory,
+                            },
+                          ]
+                        : []),
                     ],
                   },
                   {
@@ -510,6 +524,10 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const { draftMessage, draftContext } = useThreadDraftForThread({ environmentId, threadId });
   const reviewCache = useReviewCacheForThread({ environmentId, threadId });
   const { selectedThreadCwd } = useSelectedThreadWorktree();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const historyAvailable =
+    AsyncResult.isSuccess(preferences) && preferences.value.gitHistoryEnabled !== false;
   const topContentInset = useContentTopInset();
   const bottomContentInset = useSheetContentBottomInset();
 
@@ -856,6 +874,14 @@ export function ReviewSheet(props: ReviewSheetProps) {
         onRefresh={handlePullToRefresh}
         onSelectSection={selectSection}
         onReturnToThread={handleReturnToThread}
+        onOpenHistory={() => setHistoryOpen(true)}
+        historyAvailable={historyAvailable}
+      />
+      <GitHistorySheet
+        visible={historyOpen}
+        environmentId={environmentId}
+        cwd={selectedThreadCwd}
+        onClose={() => setHistoryOpen(false)}
       />
 
       <ScreenContent>

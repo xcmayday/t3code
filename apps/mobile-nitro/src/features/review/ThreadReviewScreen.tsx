@@ -52,6 +52,7 @@ import { alert, chooseOption } from "../../ui/uikit.ts";
 import { ListMessage } from "../forge/ForgeUI.tsx";
 import { useThreadWorkspace } from "../files/threadWorkspace.ts";
 import { ChangedFilesInspectorPane } from "./ChangedFilesInspectorPane.tsx";
+import { GitHistoryPane } from "./GitHistoryPane.tsx";
 import { getCachedNativeReviewDiffData } from "./nativeReviewDiffAdapter.ts";
 import {
   EMPTY_REVIEW_COMMENT_SELECTION,
@@ -380,6 +381,7 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
       : null;
 
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const scrollToChangedFile = (fileId: string) => {
     setSelectedFileId(fileId);
     setCollapsed((current) => {
@@ -457,6 +459,16 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
       ? m(msg("Select range end"))
       : null;
 
+  if (historyOpen) {
+    return (
+      <GitHistoryPane
+        environmentId={environmentId}
+        cwd={gitCwd}
+        onClose={() => setHistoryOpen(false)}
+      />
+    );
+  }
+
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.codeBackground }}>
       {canUseInspector ? <SplitInspector config={inspectorConfig} /> : null}
@@ -490,6 +502,16 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
               group: m(msg({ context: "menu section, diff selection" })`Diff`),
               on: option.id === selectedId,
             })),
+            ...(readPreferences().gitHistoryEnabled
+              ? [
+                  {
+                    id: "history",
+                    title: m(msg("History")),
+                    group: m(msg({ context: "menu section, display options" })`View`),
+                    on: false,
+                  },
+                ]
+              : []),
             {
               id: "word-wrap",
               title: m(msg("Word wrap")),
@@ -498,6 +520,7 @@ export function ThreadReviewScreen(props?: { readonly inspector?: ThreadReviewIn
             },
           ],
           onSelect: (id) => {
+            if (id === "history") return setHistoryOpen(true);
             if (id === "word-wrap") return setWordWrap((wrap) => !wrap);
             if (baseSections.some((option) => option.id === id)) {
               clearSelection();

@@ -409,6 +409,11 @@ export function createReviewEnvironmentAtoms<R, E>(
       tag: WS_METHODS.reviewGetBranchCommits,
       staleTimeMs: 5_000,
     }),
+    history: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:review:history",
+      tag: WS_METHODS.reviewListHistory,
+      staleTimeMs: 5_000,
+    }),
     diffPreview,
     /**
      * Call before refreshing a preview for a user Refresh: once it settles, its loaded patches

@@ -20,6 +20,7 @@ import type { ShortcutMatchContext } from "../../keybindings";
 import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import { lazyPanel } from "../../lib/lazyPanel";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
+import { useDiffPanelStore } from "../../diffPanelStore";
 import {
   type FileTabMode,
   type RightPanelSurface,
@@ -45,6 +46,7 @@ const PreviewPanel = lazyPanel(async () => ({
   default: (await import("../preview/PreviewPanel")).PreviewPanel,
 }));
 const DiffPanel = lazyPanel(() => import("../DiffPanel"));
+const GitHistoryPanel = lazyPanel(() => import("../GitHistoryPanel"));
 const DevicePanel = lazyPanel(async () => ({
   default: (await import("../device/DevicePanel")).DevicePanel,
 }));
@@ -285,6 +287,21 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
+          />
+        </Suspense>
+      );
+    case "history":
+      return (
+        <Suspense fallback={null}>
+          <GitHistoryPanel
+            key={props.files.workspaceRoot ?? "none"}
+            environmentId={props.environmentId}
+            cwd={props.files.workspaceRoot ?? null}
+            visible={visible}
+            onOpenCommit={(commitSha) => {
+              useDiffPanelStore.getState().selectCommit(threadRef, commitSha, null);
+              useRightPanelStore.getState().open(threadRef, "diff");
+            }}
           />
         </Suspense>
       );

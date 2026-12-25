@@ -66,6 +66,14 @@ export function SettingsLabsRouteScreen() {
         <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow
+              icon="clock"
+              label={gt`Git commit history`}
+              value={preferences.value.gitHistoryEnabled !== false}
+              onValueChange={(value) => {
+                void savePreferences({ gitHistoryEnabled: value });
+              }}
+            />
+            <SettingsSwitchRow
               icon="folder"
               label={gt`Boring sidebar (group by project)`}
               value={boringSidebarEnabled}

@@ -54,6 +54,7 @@ export function LabsSettingsPanel() {
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
+        <GitHistoryRow />
         <BackgroundCompactionRow />
         <FastWorktreeCheckoutRow />
         <DeleteOldToolCallsRow />
@@ -367,6 +368,28 @@ function WorkflowSkippedRunsRow() {
             </NumberFieldGroup>
           </NumberField>
         </div>
+      }
+    />
+  );
+}
+
+function GitHistoryRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useClientSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("git-history")}
+      devicePreference
+      description={gt`Browse repository commits from the right panel.`}
+      control={
+        <Switch
+          checked={settings.gitHistoryEnabled}
+          onCheckedChange={(checked) =>
+            void updateClientSettings({ gitHistoryEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Git commit history`}
+        />
       }
     />
   );

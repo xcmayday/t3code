@@ -552,6 +552,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta folders project tree classic sidebar")],
   },
   {
+    id: "git-history",
+    title: msg("Git commit history"),
+    to: "/settings/labs",
+    searchTerms: [msg("git history commits repository log")],
+  },
+  {
     id: "thread-groups",
     title: msg("Thread groups"),
     to: "/settings/labs",

@@ -1726,6 +1726,7 @@ export function PullRequestsPage() {
             onAddBrowserInProfile={() => undefined}
             onAddTerminal={() => undefined}
             onAddDiff={() => undefined}
+            onAddHistory={() => undefined}
             onAddFiles={() => undefined}
             onAddPullRequest={() => undefined}
             onAddPullRequests={() => undefined}
@@ -1733,6 +1734,7 @@ export function PullRequestsPage() {
             browserAvailable={false}
             terminalAvailable={false}
             diffAvailable={false}
+            historyAvailable={false}
             filesAvailable={false}
             pullRequestAvailable={false}
             pullRequestsAvailable={false}

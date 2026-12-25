@@ -77,6 +77,34 @@ export const ReviewBranchCommitsResult = Schema.Struct({
 });
 export type ReviewBranchCommitsResult = typeof ReviewBranchCommitsResult.Type;
 
+export const REVIEW_HISTORY_PAGE_SIZE = 50;
+
+export const ReviewHistoryInput = Schema.Struct({
+  cwd: NonBlankString,
+  branch: Schema.optional(Schema.String.check(Schema.isMaxLength(1_024))),
+  search: Schema.optional(Schema.String.check(Schema.isMaxLength(256))),
+  offset: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000_000 }))),
+  headSha: Schema.optional(
+    Schema.String.check(Schema.isPattern(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i)),
+  ),
+});
+export type ReviewHistoryInput = typeof ReviewHistoryInput.Type;
+
+export const ReviewHistoryCommit = Schema.Struct({
+  sha: Schema.String,
+  subject: Schema.String,
+  author: Schema.String,
+  authoredAt: Schema.String,
+});
+export type ReviewHistoryCommit = typeof ReviewHistoryCommit.Type;
+
+export const ReviewHistoryResult = Schema.Struct({
+  commits: Schema.Array(ReviewHistoryCommit),
+  hasMore: Schema.Boolean,
+  headSha: Schema.NullOr(Schema.String),
+});
+export type ReviewHistoryResult = typeof ReviewHistoryResult.Type;
+
 export const ReviewDiffPreviewSourceKind = Schema.Literals([
   "working-tree",
   "branch-range",
