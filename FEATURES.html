@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>功能汇总</title>
+    <style>
+      :root {
+        --background: #0f1115;
+        --foreground: #eceff3;
+        --muted: #9aa3b2;
+        --card: #171a21;
+        --border: #2a3140;
+        --primary: #7aa2ff;
+        --success: #3dd68c;
+        --success-foreground: #062214;
+        --radius: 14px;
+        --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        background: var(--background);
+        color: var(--foreground);
+        font-family: var(--font-sans);
+      }
+
+      main {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 28px 20px 40px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        letter-spacing: 0.02em;
+      }
+
+      .lead {
+        margin: 0 0 24px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .grid {
+        display: grid;
+        gap: 14px;
+      }
+
+      article {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+
+      .status {
+        flex: none;
+        border-radius: 999px;
+        padding: 3px 10px;
+        background: color-mix(in srgb, var(--success) 18%, transparent);
+        color: var(--success);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0 0 12px;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+
+      .commits {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--primary);
+        background: color-mix(in srgb, var(--primary) 12%, transparent);
+        border-radius: 8px;
+        padding: 4px 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>功能汇总</h1>
+      <p class="lead">这个 fork 相对官方多出来的功能。做完一项就更新一张卡片。</p>
+      <div class="grid">
+        <article>
+          <header>
+            <h2>独立 Windows 安装包</h2>
+            <span class="status">已完成</span>
+          </header>
+          <p>可与官方 T3 Code 并存，数据和配置分开。</p>
+          <div class="commits"><code>01214df</code></div>
+        </article>
+        <article>
+          <header>
+            <h2>隔离 Dev 启动</h2>
+            <span class="status">已完成</span>
+          </header>
+          <p>项目 Dev / Dev Desktop 走独立 home，不碰官方安装。</p>
+          <div class="commits"><code>c155729</code></div>
+        </article>
+        <article>
+          <header>
+            <h2>原生下载</h2>
+            <span class="status">已完成</span>
+          </header>
+          <p>桌面端保存文件走系统下载。</p>
+          <div class="commits"><code>511b03c</code></div>
+        </article>
+        <article>
+          <header>
+            <h2>Git 历史</h2>
+            <span class="status">已完成</span>
+          </header>
+          <p>右侧面板可浏览、搜索提交。</p>
+          <div class="commits"><code>35857cb</code><code>64d2257</code></div>
+        </article>
+        <article>
+          <header>
+            <h2>自动清上下文</h2>
+            <span class="status">已完成</span>
+          </header>
+          <p>会话空闲或到点后，下一条消息开新上下文。</p>
+          <div class="commits"><code>749bc04</code><code>64d2257</code></div>
+        </article>
+        <article>
+          <header>
+            <h2>Search Everywhere</h2>
+            <span class="status">已完成</span>
+          </header>
+          <p>桌面端全局搜索，默认快捷键双击 Shift。</p>
+          <div class="commits"><code>778a5cd</code><code>64d2257</code></div>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

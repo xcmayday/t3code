@@ -14,7 +14,7 @@
 
 ## 做完后更新功能单
 
-新增、完成或调整用户可感知的功能后，更新 [FEATURES.md](FEATURES.md)。只记功能，不记琐碎修补。
+新增、完成或调整用户可感知的功能后，同时更新 [FEATURES.md](FEATURES.md) 和 [FEATURES.html](FEATURES.html)，并写上对应的 Git 提交。只记功能，不记琐碎修补。
 
 ## 本地运行
 
