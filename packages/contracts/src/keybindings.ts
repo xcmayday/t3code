@@ -92,6 +92,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "commandPalette.toggle",
   "filePicker.toggle",
   "projectSearch.toggle",
+  "searchEverywhere.toggle",
   "usage.open",
   "theme.select",
   "appearance.cycle",
@@ -177,6 +178,7 @@ export const KeybindingShortcut = Schema.Struct({
   shiftKey: Schema.Boolean,
   altKey: Schema.Boolean,
   modKey: Schema.Boolean,
+  doubleTap: Schema.optional(Schema.Boolean),
 });
 export type KeybindingShortcut = typeof KeybindingShortcut.Type;
 

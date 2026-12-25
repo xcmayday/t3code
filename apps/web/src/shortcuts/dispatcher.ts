@@ -1,6 +1,15 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 
-import { resolveShortcutCommand, type ShortcutMatchContext } from "../keybindings";
+import {
+  resolveDoubleTapShortcutCommand,
+  resolveShortcutCommand,
+  type ShortcutMatchContext,
+} from "../keybindings";
+import {
+  INITIAL_DOUBLE_SHIFT_STATE,
+  reduceDoubleShift,
+  type DoubleShiftState,
+} from "./doubleShift";
 import { isEditableFocused } from "../lib/editableFocus";
 import { eventDocument } from "../lib/ownerWindow";
 import { isPreviewFocused } from "../lib/previewFocus";
@@ -89,6 +98,20 @@ function scopeCommandHandler(scope: CommandScope, event: KeyboardEvent) {
   return command === null ? undefined : commands[command];
 }
 
+function scopeDoubleTapHandler(scope: CommandScope, event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return undefined;
+  const { commands, options } = scope;
+  const command = resolveDoubleTapShortcutCommand(
+    event,
+    options.keybindings?.() ?? appAtomRegistry.get(primaryServerKeybindingsAtom),
+    {
+      matchCommand: (candidate) => commands[candidate] !== undefined,
+      readContext: () => ({ ...readFocusContext(event), ...options.context?.() }),
+    },
+  );
+  return command === null ? undefined : commands[command];
+}
+
 function runScope(scope: CommandScope, event: KeyboardEvent): boolean {
   const { options } = scope;
   if (options.when && !options.when(event)) return false;
@@ -137,13 +160,55 @@ function dispatchKeyDown(event: KeyboardEvent, view: Window): void {
 }
 
 const keydownWindows = new WeakSet<Window>();
+const doubleShiftByWindow = new WeakMap<Window, DoubleShiftState>();
+
+function updateDoubleShift(event: KeyboardEvent, view: Window, type: "keydown" | "keyup"): boolean {
+  const current = doubleShiftByWindow.get(view) ?? INITIAL_DOUBLE_SHIFT_STATE;
+  const next = reduceDoubleShift(current, {
+    type,
+    key: event.key,
+    repeat: event.repeat,
+    time: event.timeStamp,
+  });
+  doubleShiftByWindow.set(view, next.state);
+  return next.open;
+}
+
+function runDoubleTapScopes(event: KeyboardEvent, view: Window): boolean {
+  for (let index = globalScopes.length - 1; index >= 0; index -= 1) {
+    if (event.defaultPrevented) return true;
+    const scope = globalScopes[index];
+    if (!scope || !hears(scope, view)) continue;
+    if (scope.options.when && !scope.options.when(event)) continue;
+    const handler = scopeDoubleTapHandler(scope, event);
+    if (handler === undefined) continue;
+    if (blockConfirmationShortcut(event)) return true;
+    if (handler(event) !== false) return true;
+  }
+  return false;
+}
+
+function dispatchDoubleShift(event: KeyboardEvent, view: Window, type: "keydown" | "keyup"): void {
+  if (isInsideKeybindingCapture(event.target)) return;
+  if (!updateDoubleShift(event, view, type) || type !== "keyup") return;
+  if (runDoubleTapScopes(event, view)) event.preventDefault();
+}
+
 function ensureKeydownListener(view: Window | undefined) {
   if (typeof window === "undefined") return;
   const target = view ?? window;
   if (keydownWindows.has(target)) return;
   keydownWindows.add(target);
-  target.addEventListener("keydown", (event) => dispatchCaptureKeyDown(event, target), true);
+  target.addEventListener(
+    "keydown",
+    (event) => {
+      dispatchDoubleShift(event, target, "keydown");
+      dispatchCaptureKeyDown(event, target);
+    },
+    true,
+  );
   target.addEventListener("keydown", (event) => dispatchKeyDown(event, target));
+  target.addEventListener("keyup", (event) => dispatchDoubleShift(event, target, "keyup"), true);
 }
 
 function pushScope(list: CommandScope[], scope: CommandScope): () => void {

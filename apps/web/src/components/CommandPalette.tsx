@@ -70,6 +70,7 @@ import {
   ChevronRightIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
+  SearchIcon,
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
@@ -207,6 +208,7 @@ import {
   isWindowsPlatform,
   newProjectId,
 } from "../lib/utils";
+import { isElectron } from "../env";
 import { buildThreadRouteParams } from "../threadRoutes";
 import {
   applyWslEnvironmentConfiguration,
@@ -294,6 +296,7 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
+import { SearchEverywhereDialog } from "./search/SearchEverywhereDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
@@ -377,6 +380,10 @@ export function CommandPalette({ children }: { children: ReactNode }) {
           }
           if (!open && eventDetails.reason === "escape-key" && state.mode !== "command") {
             eventDetails.cancel();
+            if (state.mode === "everywhere") {
+              setOpen(false);
+              return;
+            }
             dispatchCommandPalette({ _tag: "BackToCommand" });
             return;
           }
@@ -436,9 +443,16 @@ function CommandPaletteDialog(props: {
           ? gt`File picker`
           : props.mode === "content"
             ? gt`Search project contents`
-            : gt`Command palette`
+            : props.mode === "everywhere"
+              ? gt`Search Everywhere`
+              : gt`Command palette`
       }
-      className={cn("overflow-hidden", props.mode === "content" && "h-105")}
+      className={cn(
+        "overflow-hidden",
+        props.mode === "content" && "h-105",
+        props.mode === "everywhere" &&
+          "h-[min(36rem,80vh)] max-h-[min(36rem,80vh)] w-[min(56rem,92vw)] max-w-[min(56rem,92vw)]",
+      )}
       data-command-palette="true"
       data-palette-mode={props.mode}
       data-testid="command-palette"
@@ -461,6 +475,8 @@ function CommandPaletteDialog(props: {
         <ProjectFilePicker setOpen={props.setOpen} />
       ) : props.mode === "content" ? (
         <ProjectContentSearchDialog onOpenChange={props.setOpen} />
+      ) : props.mode === "everywhere" ? (
+        <SearchEverywhereDialog initialTab="all" onOpenChange={props.setOpen} />
       ) : (
         <OpenCommandPaletteDialog
           key={props.session}
@@ -1959,6 +1975,27 @@ function OpenCommandPaletteDialog(props: {
       openChildSearch("content", { query, linkedThreadSearch });
     },
   });
+
+  if (isElectron) {
+    actionItems.push({
+      kind: "action",
+      value: "action:search-everywhere",
+      searchTerms: [
+        "search everywhere",
+        "rider search",
+        "goto class",
+        "goto symbol",
+        "find action",
+      ],
+      title: gt`Search Everywhere`,
+      icon: <SearchIcon className={ITEM_ICON_CLASS} />,
+      keepOpen: true,
+      shortcutCommand: "searchEverywhere.toggle",
+      run: async () => {
+        dispatchCommandPalette({ _tag: "ToggleMode", mode: "everywhere" });
+      },
+    });
+  }
 
   if (newProjectEnvironmentOptions.length > 0) {
     actionItems.push({

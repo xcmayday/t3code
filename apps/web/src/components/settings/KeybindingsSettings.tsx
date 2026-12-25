@@ -91,6 +91,7 @@ import {
   isKnownWhenVariable,
   keybindingConflictLabels,
   keybindingFromKeyboardEvent,
+  recordDoubleShiftKeyUp,
   parseWhenExpressionDraft,
   groupKeybindingRows,
   type KeybindingCommandOption,
@@ -773,6 +774,7 @@ function useKeybindingRowEditor({
   const m = useMessages();
   const [draft, setDraft] = useReducer(keybindingRowDraftReducer, row, createKeybindingRowDraft);
   const pillRef = useRef<HTMLButtonElement>(null);
+  const lastShiftUpAtRef = useRef<number | null>(null);
   const { keyDraft, whenDraft, isRecording, isWhenDraftValid } = draft;
   const whenDraftExpression = whenAstToExpression(whenDraft);
   const isDirty = keyDraft !== row.key || whenDraftExpression !== row.when;
@@ -827,11 +829,21 @@ function useKeybindingRowEditor({
       else field.blur();
       return;
     }
+    if (event.key !== "Shift") lastShiftUpAtRef.current = null;
     const next = keybindingFromKeyboardEvent(event.nativeEvent, navigator.platform, {
       layoutCharacter: true,
     });
     if (!next) return;
     setKeyDraft(next, { isRecording: false });
+  };
+
+  const captureKeybindingUp = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!isRecording) return;
+    const next = recordDoubleShiftKeyUp(lastShiftUpAtRef.current, event.nativeEvent);
+    lastShiftUpAtRef.current = next.lastShiftUpAt;
+    if (!next.recorded) return;
+    event.preventDefault();
+    setKeyDraft(next.recorded, { isRecording: false });
   };
 
   return {
@@ -846,6 +858,7 @@ function useKeybindingRowEditor({
     setKeyDraft,
     save,
     captureKeybinding,
+    captureKeybindingUp,
     pillRef,
   };
 }
@@ -887,6 +900,7 @@ function KeybindingKeyControl({
     setKeyDraft,
     save,
     captureKeybinding,
+    captureKeybindingUp,
     pillRef,
   } = editor;
   const gt = useGT();
@@ -942,6 +956,7 @@ function KeybindingKeyControl({
           onBlur={() => setDraft({ isRecording: false })}
           onChange={(event) => setKeyDraft(event.currentTarget.value)}
           onKeyDown={captureKeybinding}
+          onKeyUp={captureKeybindingUp}
         />
       )}
     </>
@@ -1165,6 +1180,7 @@ function useNewKeybindingDraft({
 }) {
   const m = useMessages();
   const [commandDraft, setCommandDraft] = useState<KeybindingCommand | "">("");
+  const lastShiftUpAtRef = useRef<number | null>(null);
   const [draft, setDraft] = useReducer(keybindingRowDraftReducer, {
     keyDraft: "",
     whenDraft: undefined,
@@ -1205,11 +1221,21 @@ function useNewKeybindingDraft({
       event.currentTarget.blur();
       return;
     }
+    if (event.key !== "Shift") lastShiftUpAtRef.current = null;
     const next = keybindingFromKeyboardEvent(event.nativeEvent, navigator.platform, {
       layoutCharacter: true,
     });
     if (!next) return;
     setDraft({ keyDraft: next, isRecording: false });
+  };
+
+  const captureKeybindingUp = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!draft.isRecording) return;
+    const next = recordDoubleShiftKeyUp(lastShiftUpAtRef.current, event.nativeEvent);
+    lastShiftUpAtRef.current = next.lastShiftUpAt;
+    if (!next.recorded) return;
+    event.preventDefault();
+    setDraft({ keyDraft: next.recorded, isRecording: false });
   };
 
   return {
@@ -1225,6 +1251,7 @@ function useNewKeybindingDraft({
     setDraft,
     save,
     captureKeybinding,
+    captureKeybindingUp,
   };
 }
 
@@ -1341,6 +1368,7 @@ function NewKeybindingKeyInput({
       onBlur={() => draft.setDraft({ isRecording: false })}
       onChange={(event) => draft.setDraft({ keyDraft: event.currentTarget.value })}
       onKeyDown={draft.captureKeybinding}
+      onKeyUp={draft.captureKeybindingUp}
     />
   );
 }

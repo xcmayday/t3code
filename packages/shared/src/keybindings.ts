@@ -95,6 +95,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+k", command: "commandPalette.toggle", when: "!terminalFocus" },
   { key: "mod+p", command: "filePicker.toggle", when: "!terminalFocus" },
   { key: "mod+shift+f", command: "projectSearch.toggle", when: "!terminalFocus" },
+  { key: "shift+shift", command: "searchEverywhere.toggle", when: "!terminalFocus" },
   { key: "mod+u", command: "usage.open", when: "!terminalFocus" },
   { key: "mod+alt+a", command: "theme.select", when: "!terminalFocus" },
   { key: "mod+alt+shift+a", command: "appearance.cycle", when: "!terminalFocus" },
@@ -217,6 +218,17 @@ export function parseKeybindingShortcut(value: string): KeybindingShortcut | nul
     return null;
   }
   if (tokens.length === 0) return null;
+  if (tokens.length === 2 && tokens[0] === "shift" && tokens[1] === "shift") {
+    return {
+      key: "shift",
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      modKey: false,
+      doubleTap: true,
+    };
+  }
 
   let key: string | null = null;
   let metaKey = false;
@@ -499,6 +511,7 @@ function sameResolvedKeybindingRule(
     left.shortcut.shiftKey === right.shortcut.shiftKey &&
     left.shortcut.altKey === right.shortcut.altKey &&
     left.shortcut.modKey === right.shortcut.modKey &&
+    Boolean(left.shortcut.doubleTap) === Boolean(right.shortcut.doubleTap) &&
     sameWhenAst(left.whenAst, right.whenAst)
   );
 }

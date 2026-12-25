@@ -67,6 +67,7 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "commandPalette.toggle",
   "filePicker.toggle",
   "projectSearch.toggle",
+  "searchEverywhere.toggle",
   "chat.find",
   "preview.find",
   "sidebar.toggle",

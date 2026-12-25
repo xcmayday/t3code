@@ -63,6 +63,10 @@ export function installCommandPaletteCommands(
         if (!open || mode === "command") return false;
         consume(event);
         if (event.repeat) return;
+        if (mode === "everywhere") {
+          dispatchCommandPalette({ _tag: "SetOpen", open: false });
+          return;
+        }
         dispatchCommandPalette({ _tag: "BackToCommand" });
       },
     },
@@ -115,6 +119,7 @@ export function installCommandPaletteCommands(
       "commandPalette.toggle": toggleOverlay("commandPalette.toggle"),
       "filePicker.toggle": toggleOverlay("filePicker.toggle"),
       "projectSearch.toggle": toggleOverlay("projectSearch.toggle"),
+      "searchEverywhere.toggle": toggleOverlay("searchEverywhere.toggle"),
     },
     {
       ...options,

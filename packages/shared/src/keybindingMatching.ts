@@ -257,6 +257,7 @@ export function createKeybindingShortcutMatcher(
   return {
     keys,
     matches: (shortcut) =>
+      !shortcut.doubleTap &&
       keys.has(shortcut.key) &&
       event.metaKey === (shortcut.metaKey || (shortcut.modKey && isMac)) &&
       event.ctrlKey === (shortcut.ctrlKey || (shortcut.modKey && !isMac)) &&

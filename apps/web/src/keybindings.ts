@@ -135,6 +135,7 @@ export function shortcutConflictKey(
     ctrlKey ? "ctrl" : "",
     shortcut.shiftKey ? "shift" : "",
     shortcut.altKey ? "alt" : "",
+    shortcut.doubleTap ? "doubleTap" : "",
   ].join("|");
 }
 
@@ -227,6 +228,38 @@ export function resolveShortcutCommand(
   const match = (fallback: boolean, filter: boolean) =>
     matchShortcutCommand(event, keybindings, options, fallback, filter);
   return match(false, !isDottedI) ?? (isDottedI ? match(true, true) : null);
+}
+
+export function resolveDoubleTapShortcutCommand(
+  event: ShortcutEventLike,
+  keybindings: ResolvedKeybindingsConfig,
+  options?: ShortcutResolveOptions,
+): KeybindingCommand | null {
+  let context: ShortcutMatchContext | undefined;
+  const readContext = () => {
+    if (context) return context;
+    const extraContext = options?.readContext?.();
+    const resolved = resolveContext(
+      extraContext ? { ...options, context: { ...options?.context, ...extraContext } } : options,
+    );
+    if (
+      (extraContext?.editableFocus ?? options?.context?.editableFocus) === undefined &&
+      typeof document !== "undefined"
+    ) {
+      resolved.editableFocus = isEditableFocused(event.target ?? document.activeElement);
+    }
+    context = resolved;
+    return resolved;
+  };
+
+  for (let index = keybindings.length - 1; index >= 0; index -= 1) {
+    const binding = keybindings[index];
+    if (!binding?.shortcut.doubleTap) continue;
+    if (options?.matchCommand && !options.matchCommand(binding.command)) continue;
+    if (!matchesWhenClause(binding.whenAst, readContext())) continue;
+    return binding.command;
+  }
+  return null;
 }
 
 const bindingIndexesByKeyCache = new WeakMap<
@@ -376,6 +409,10 @@ export function formatShortcutKeyParts(
   const showShift = shortcut.shiftKey;
   const showMeta = shortcut.metaKey || (shortcut.modKey && useMetaForMod);
   const parts: string[] = [];
+  if (shortcut.doubleTap && shortcut.key === "shift") {
+    parts.push(useMetaForMod ? "\u21e7" : "Shift", useMetaForMod ? "\u21e7" : "Shift");
+    return parts;
+  }
   if (showCtrl) parts.push(useMetaForMod ? "\u2303" : "Ctrl");
   if (showAlt) parts.push(useMetaForMod ? "\u2325" : "Alt");
   if (showShift) parts.push(useMetaForMod ? "\u21e7" : "Shift");

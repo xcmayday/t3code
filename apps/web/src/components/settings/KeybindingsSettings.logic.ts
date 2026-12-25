@@ -97,6 +97,7 @@ export const DEFAULT_WHEN_VARIABLE =
 const KNOWN_WHEN_VARIABLES = new Set(DEFAULT_WHEN_VARIABLES);
 
 function shortcutToKeybindingParts(shortcut: KeybindingShortcut): ReadonlyArray<string> {
+  if (shortcut.doubleTap && shortcut.key === "shift") return ["shift", "shift"];
   const parts: string[] = [];
   if (shortcut.modKey) parts.push("mod");
   if (shortcut.metaKey) parts.push("meta");
@@ -600,6 +601,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "commandPalette.toggle": msg("Command Palette: Toggle"),
   "filePicker.toggle": msg("File Picker: Toggle"),
   "projectSearch.toggle": msg("Project Search: Toggle"),
+  "searchEverywhere.toggle": msg("Search Everywhere: Toggle"),
   "usage.open": msg("Usage: Toggle"),
   "theme.select": msg("Theme: Select"),
   "appearance.cycle": msg("Appearance: Cycle"),
@@ -740,6 +742,21 @@ function normalizeShortcutKeyToken(key: string): string | null {
   if (normalized === "insert") return normalized;
   if (normalized === "pageup" || normalized === "pagedown") return normalized;
   return null;
+}
+
+const DOUBLE_SHIFT_RECORD_WINDOW_MS = 400;
+
+export function recordDoubleShiftKeyUp(
+  lastShiftUpAt: number | null,
+  event: Pick<KeyboardEvent, "key" | "timeStamp" | "ctrlKey" | "metaKey" | "altKey">,
+): { readonly lastShiftUpAt: number | null; readonly recorded: "shift+shift" | null } {
+  if (event.key !== "Shift" || event.ctrlKey || event.metaKey || event.altKey) {
+    return { lastShiftUpAt: null, recorded: null };
+  }
+  if (lastShiftUpAt !== null && event.timeStamp - lastShiftUpAt <= DOUBLE_SHIFT_RECORD_WINDOW_MS) {
+    return { lastShiftUpAt: null, recorded: "shift+shift" };
+  }
+  return { lastShiftUpAt: event.timeStamp, recorded: null };
 }
 
 export function keybindingFromKeyboardEvent(

@@ -69,6 +69,7 @@
     "./load-balancing": "./src/load-balancing.ts",
     "./project-favicon-cache": "./src/projectFaviconCache.ts",
     "./project-content-search": "./src/projectContentSearch.ts",
+    "./search-everywhere": "./src/searchEverywhere.ts",
     "./user-message": "./src/userMessage.ts",
     "./new-provider": "./src/newProvider.ts",
     "./prompt-links": "./src/promptLinks.ts",

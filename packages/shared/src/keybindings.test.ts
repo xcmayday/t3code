@@ -14,8 +14,24 @@ import {
   extractKeybindingOverrides,
   matchesKeybindingShortcut,
   mergeWithDefaultKeybindings,
+  parseKeybindingShortcut,
   resolveShortcutForComposerModifier,
 } from "./keybindings.ts";
+
+describe("parseKeybindingShortcut", () => {
+  it("parses a double Shift tap as its own shortcut", () => {
+    expect(parseKeybindingShortcut("shift+shift")).toEqual({
+      key: "shift",
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      modKey: false,
+      doubleTap: true,
+    });
+    expect(parseKeybindingShortcut("shift")).toBeNull();
+  });
+});
 
 describe("KEYBINDINGS_DEFAULTS_DIGEST", () => {
   it("computes a stable deterministic hex digest that changes when defaults change", () => {
