@@ -231,6 +231,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
 import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
+import { useThreadAutoReset } from "./useThreadAutoReset";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
@@ -1202,6 +1203,20 @@ function ThreadDetailBody(
     if (!target) Dialog.alert(messages(FORK_UNAVAILABLE));
     else if (consumeCommand()) fork(target);
   };
+  useThreadAutoReset({
+    threadKey: selectedThreadKey,
+    latestUserMessageAt: props.selectedThread.latestUserMessageAt,
+    latestRun: props.selectedThread.latestRun
+      ? {
+          id: props.selectedThread.latestRun.runId,
+          completedAt: props.selectedThread.latestRun.completedAt,
+          startedAt: props.selectedThread.latestRun.startedAt,
+          requestedAt: props.selectedThread.latestRun.requestedAt,
+        }
+      : null,
+    isRunning: props.activeThreadBusy,
+    freshContextSupported: props.serverConfig?.environment.capabilities.freshContext === true,
+  });
   const freshSessionAvailable =
     canRunThreadCommand &&
     props.selectedThread.latestRun != null &&

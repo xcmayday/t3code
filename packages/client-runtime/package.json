@@ -173,6 +173,7 @@
     "./state/scratch-project-title": "./src/state/scratchProjectTitle.ts",
     "./state/relay": "./src/state/relayDiscovery.ts",
     "./state/review": "./src/state/review.ts",
+    "./thread-auto-reset": "./src/threadAutoReset.ts",
     "./state/runtime": "./src/state/runtime.ts",
     "./state/usage": "./src/state/usage.ts",
     "./state/usage-selection": "./src/state/usageSelection.ts",

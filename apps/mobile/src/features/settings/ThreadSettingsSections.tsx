@@ -74,6 +74,14 @@ export function SettingsLabsRouteScreen() {
               }}
             />
             <SettingsSwitchRow
+              icon="arrow.clockwise"
+              label={gt`Thread auto-reset`}
+              value={preferences.value.threadAutoResetEnabled === true}
+              onValueChange={(value) => {
+                void savePreferences({ threadAutoResetEnabled: value });
+              }}
+            />
+            <SettingsSwitchRow
               icon="folder"
               label={gt`Boring sidebar (group by project)`}
               value={boringSidebarEnabled}

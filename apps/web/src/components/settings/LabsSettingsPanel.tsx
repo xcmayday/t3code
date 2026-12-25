@@ -55,6 +55,7 @@ export function LabsSettingsPanel() {
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
         <GitHistoryRow />
+        <ThreadAutoResetRow />
         <BackgroundCompactionRow />
         <FastWorktreeCheckoutRow />
         <DeleteOldToolCallsRow />
@@ -389,6 +390,28 @@ function GitHistoryRow() {
             void updateClientSettings({ gitHistoryEnabled: Boolean(checked) })
           }
           aria-label={gt`Git commit history`}
+        />
+      }
+    />
+  );
+}
+
+function ThreadAutoResetRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useClientSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("thread-auto-reset")}
+      devicePreference
+      description={gt`When a thread is idle or a daily time passes, arm a fresh session for the next message.`}
+      control={
+        <Switch
+          checked={settings.threadAutoResetEnabled}
+          onCheckedChange={(checked) =>
+            void updateClientSettings({ threadAutoResetEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Thread auto-reset`}
         />
       }
     />

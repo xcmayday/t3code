@@ -132,6 +132,7 @@ import {
   useComposerDraftsReady,
 } from "../../state/composerDrafts.ts";
 import { environmentPresentations } from "../../state/environments.ts";
+import { useThreadAutoReset } from "./useThreadAutoReset.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
@@ -668,6 +669,7 @@ export const Composer = memo(function Composer(props: {
   const editor = useRef<ComposerEditorHandle | null>(null);
   const pillRow = useRef<ViewRef | null>(null);
   const composerKey = draftKeyOf(props.threadRef);
+  useThreadAutoReset(props.threadRef, composerKey);
   const queuedEdit = useQueuedRunEdit(props.run ? props.threadRef : null);
   // A queued message is edited in a draft of its own, so the thread's unsent one comes back after.
   const draftKey =

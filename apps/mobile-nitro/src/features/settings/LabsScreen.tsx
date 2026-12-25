@@ -67,6 +67,10 @@ export function LabsScreen() {
   const groupTint = useAtomValue(preferencesAtom, (prefs) => prefs.sidebarThreadGroupTint);
   const boringSidebarEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.boringSidebarEnabled);
   const gitHistoryEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.gitHistoryEnabled);
+  const threadAutoResetEnabled = useAtomValue(
+    preferencesAtom,
+    (prefs) => prefs.threadAutoResetEnabled,
+  );
   const environments = useConnectedEnvironments();
   const threadGroups = environments.filter(
     (entry) => entry.config.environment.capabilities.threadGroups,
@@ -98,6 +102,11 @@ export function LabsScreen() {
           title={m(msg("Git commit history"))}
           value={gitHistoryEnabled}
           onChange={(value) => void savePreferences({ gitHistoryEnabled: value })}
+        />
+        <ToggleRow
+          title={m(msg("Thread auto-reset"))}
+          value={threadAutoResetEnabled}
+          onChange={(value) => void savePreferences({ threadAutoResetEnabled: value })}
         />
         <ToggleRow
           title={m(msg("Group color background"))}

@@ -267,6 +267,7 @@ const Preferences = Schema.Struct({
   workingShelfEnabled: Schema.Boolean,
   boringSidebarEnabled: Schema.Boolean,
   gitHistoryEnabled: Schema.Boolean,
+  threadAutoResetEnabled: Schema.Boolean,
   /** Set once the Labs page's experimental-features notice is dismissed. */
   labsWarningAccepted: Schema.Boolean,
   useLastProjectForNewThreads: Schema.Boolean,
@@ -342,6 +343,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   workingShelfEnabled: true,
   boringSidebarEnabled: false,
   gitHistoryEnabled: true,
+  threadAutoResetEnabled: false,
   labsWarningAccepted: false,
   useLastProjectForNewThreads: true,
   lastThreadProject: null,
@@ -529,6 +531,10 @@ export function decodePreferences(raw: string | undefined): Preferences {
       DEFAULT_PREFERENCES.boringSidebarEnabled,
     ),
     gitHistoryEnabled: boolOr(record.gitHistoryEnabled, DEFAULT_PREFERENCES.gitHistoryEnabled),
+    threadAutoResetEnabled: boolOr(
+      record.threadAutoResetEnabled,
+      DEFAULT_PREFERENCES.threadAutoResetEnabled,
+    ),
     labsWarningAccepted: boolOr(
       record.labsWarningAccepted,
       DEFAULT_PREFERENCES.labsWarningAccepted,

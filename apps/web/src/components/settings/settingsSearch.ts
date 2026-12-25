@@ -558,6 +558,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("git history commits repository log")],
   },
   {
+    id: "thread-auto-reset",
+    title: msg("Thread auto-reset"),
+    to: "/settings/labs",
+    searchTerms: [msg("auto reset context fresh session daily idle")],
+  },
+  {
     id: "thread-groups",
     title: msg("Thread groups"),
     to: "/settings/labs",

@@ -109,6 +109,8 @@ import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
 import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
+import { ThreadAutoResetControl } from "./chat/ThreadAutoResetControl";
+import { useThreadAutoReset } from "./chat/useThreadAutoReset";
 import {
   cancelHeldComposerSend,
   countPreparingComposerImages,
@@ -3053,6 +3055,13 @@ export default function ChatView(props: ChatViewProps) {
     activeMessageCount > 0 && serverConfig?.environment.capabilities.freshContext === true;
   const freshSessionArmed = useFreshSessionArmed(routeThreadKey);
   const freshSessionPending = freshSessionAvailable && freshSessionArmed;
+  const threadAutoReset = useThreadAutoReset({
+    threadRef: routeThreadRef,
+    latestUserMessageAt: serverThread?.latestUserMessageAt ?? null,
+    latestRun: activeLatestRun,
+    isRunning: threadRuntimeIsActive(activeRuntime),
+    freshContextSupported: serverConfig?.environment.capabilities.freshContext === true,
+  });
   const pendingHandoffSelection =
     (composerModelSelectionApplies ? composerSelectedModelSelection : null) ??
     composerThreadModelSelection;
@@ -4592,6 +4601,9 @@ export default function ChatView(props: ChatViewProps) {
                                 onForkLatest={onForkLatest}
                                 onFreshSession={
                                   freshSessionCommandAvailable ? armFreshSessionStable : undefined
+                                }
+                                autoResetControl={
+                                  <ThreadAutoResetControl autoReset={threadAutoReset} />
                                 }
                                 onUsageLimitsCommand={
                                   usageLimitsOffered && usageLimitsKey !== null

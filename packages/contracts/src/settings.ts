@@ -608,6 +608,24 @@ export const ClientSettingsSchema = Schema.Struct({
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   gitHistoryEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  threadAutoResetEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  threadAutoResetDefaultMode: Schema.Literals(["daily", "idle"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("daily" as const)),
+  ),
+  threadAutoResetDefaultDailyHour: Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: 23 }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(4))),
+  threadAutoResetDefaultIdleHours: Schema.Int.check(
+    Schema.isBetween({ minimum: 1, maximum: 168 }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(12))),
+  threadAutoResetThreads: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      mode: Schema.Literals(["daily", "idle"]),
+      dailyHour: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
+      idleHours: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 168 })),
+    }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   boringSidebarMultilineRows: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -712,6 +730,7 @@ export type ClientSettings = typeof ClientSettingsSchema.Type;
 export const CLIENT_LABS_SETTING_KEYS = [
   "boringSidebarEnabled",
   "gitHistoryEnabled",
+  "threadAutoResetEnabled",
   "boringSidebarMultilineRows",
   "sidebarThreadGroupTint",
   "threadPopoutWindowsEnabled",
