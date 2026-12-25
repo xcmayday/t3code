@@ -1,0 +1,13 @@
+---
+description: Fork 开发流程：按 PLAN_ITERATION.md 决定是否先写计划，做完更新 FEATURES.md
+alwaysApply: true
+---
+
+# Fork 开发流程
+
+先读并遵守仓库根目录的 `AGENTS.fork.md`。
+
+- 在 `dev` 上改，不要把功能提交落到 `main`
+- 是否进入计划迭代驱动模式，以及进入后怎么写计划、处理评论，一律按 `PLAN_ITERATION.md`
+- 功能完成后更新 `FEATURES.md`
+- 不要提交 `.plans/` 里的文件
