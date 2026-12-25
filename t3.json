@@ -4,7 +4,13 @@
   "scripts": [
     {
       "name": "Dev",
-      "command": "vp run dev",
+      "command": "node scripts/run-isolated-dev.ts",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Dev Desktop",
+      "command": "node scripts/run-isolated-dev.ts desktop",
       "icon": "play",
       "stopOnSettle": true
     },
@@ -13,6 +19,11 @@
       "command": "node scripts/setup-worktree.ts",
       "icon": "configure",
       "runOnWorktreeCreate": true
+    },
+    {
+      "name": "Windows Installer",
+      "command": "node scripts/build-windows-custom-installer.ts",
+      "icon": "build"
     }
   ]
 }
