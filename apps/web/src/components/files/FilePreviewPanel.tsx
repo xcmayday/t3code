@@ -103,6 +103,7 @@ import {
   type ReviewCommentContext,
 } from "~/reviewCommentContext";
 import { assetEnvironment } from "~/state/assets";
+import { startNativeDownload } from "../media/nativeDownload";
 import { useFileDownload } from "./useFileDownload";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
@@ -478,6 +479,8 @@ function WorkspacePdfSaveAction(props: {
         void (async () => {
           const url = await refreshAssetUrl();
           if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+          const fileName = props.name.split(/[\\/]/).at(-1) || props.name;
+          if (startNativeDownload(url, fileName)) return;
           const response = await fetch(url);
           if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
           // Blob downloads keep desktop's custom app scheme from navigating to an external browser.
@@ -485,7 +488,7 @@ function WorkspacePdfSaveAction(props: {
           setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
           const anchor = document.createElement("a");
           anchor.href = downloadUrl;
-          anchor.download = props.name.split(/[\\/]/).at(-1) || props.name;
+          anchor.download = fileName;
           anchor.click();
         })()
           .catch((cause: unknown) =>
@@ -2556,13 +2559,15 @@ function LargeFileActions(props: {
           void (async () => {
             const url = await refreshAssetUrl();
             if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+            const fileName = props.name.split(/[\\/]/).at(-1) || props.name;
+            if (startNativeDownload(url, fileName)) return;
             const response = await fetch(url);
             if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
             const downloadUrl = URL.createObjectURL(await response.blob());
             setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
             const anchor = document.createElement("a");
             anchor.href = downloadUrl;
-            anchor.download = props.name.split(/[\\/]/).at(-1) || props.name;
+            anchor.download = fileName;
             anchor.click();
           })()
             .catch(showError)

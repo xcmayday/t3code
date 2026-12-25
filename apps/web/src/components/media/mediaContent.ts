@@ -3,6 +3,8 @@ import { type M, getMessages, msg } from "gt-react";
 import { translatableError } from "@t3tools/client-runtime/errors";
 import { base64Bytes } from "~/lib/base64";
 
+import { startNativeDownload } from "./nativeDownload";
+
 export type AttachPreviewFile = (readFile: () => Promise<File>) => Promise<void>;
 
 /** Resolves web references without inheriting the desktop renderer's custom app scheme. */
@@ -96,6 +98,7 @@ export async function readMediaBlob(src: string): Promise<Blob> {
 }
 
 export async function downloadMedia(src: string, name: string): Promise<void> {
+  if (startNativeDownload(src, name)) return;
   const url = URL.createObjectURL(await readMediaBlob(src));
   try {
     const anchor = document.createElement("a");
