@@ -4,6 +4,7 @@ import {
   threadGroupPinnable,
   threadGroupPullRequestCount,
   threadGroups,
+  type ThreadGroupDestination,
 } from "@t3tools/client-runtime/state/thread-groups";
 import {
   canSnooze,
@@ -28,7 +29,6 @@ import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Si
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import type { ProjectIconColor } from "@t3tools/contracts/project";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AlarmClockOffIcon,
@@ -47,11 +47,11 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { ThreadGroupIcon } from "../ProjectFavicon";
 import { projectIconTintClassName } from "../../projectIconColors";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 import {
   animateSidebarLayoutChanges,
   resolveThreadLastVisitedAt,
   type SidebarSection,
-  type ThreadGroupDestination,
 } from "../Sidebar.logic";
 import {
   SIDEBAR_GROUP_DRAG_OFFSET,
@@ -93,6 +93,7 @@ interface Outline {
 const HEADING_STATUS_RANK: Partial<Record<ThreadListStatus, number>> = {
   input: 0,
   approval: 1,
+  action: 2,
   request: 2,
   limited: 2,
   failed: 3,
@@ -245,6 +246,7 @@ export function useSidebarOutlines(input: {
 
 export function SidebarThreadGroup(props: {
   outline: Outline;
+  tint: ProjectIconColor | undefined;
   canEdit: boolean;
   canSettle: boolean;
   canPin: boolean;
@@ -263,7 +265,6 @@ export function SidebarThreadGroup(props: {
   /** Read when the menu opens: the projects and machines a new thread in the group can start in. */
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
-  tint: ProjectIconColor | undefined;
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, id, section } = props.outline;

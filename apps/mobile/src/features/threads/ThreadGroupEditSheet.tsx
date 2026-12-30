@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import {
   editedThreadGroup,
@@ -9,6 +8,7 @@ import {
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { ProjectIconColor, type ProjectIconOverride } from "@t3tools/contracts/project";
 import { PROJECT_ICON_COLORS } from "@t3tools/shared/mobileTheme";
+import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

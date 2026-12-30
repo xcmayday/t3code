@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import {
   editedThreadGroup,
   groupIconColorLabels,
@@ -14,7 +13,6 @@ import { useState } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";
 import type { DetailRoutes } from "../../routes.ts";
-import { preferencesAtom } from "../../state/preferences.ts";
 import { Button } from "../../ui/Button.tsx";
 import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { ThreadGroupGlyph } from "../../ui/ProjectFavicon.tsx";
@@ -23,6 +21,8 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { editThreadGroup, threadGroupDraft } from "./threadGroupActions.ts";
+import { useAtomValue } from "@effect/atom-react";
+import { preferencesAtom } from "../../state/preferences.ts";
 
 export function ThreadGroupTint(props: {
   readonly color: ProjectIconColor;

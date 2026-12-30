@@ -17,7 +17,11 @@ import { isElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { FILE_PREVIEW_DIALOG_ID } from "../../lib/previewFocus";
 import { isMacPlatform } from "../../lib/utils";
 import { useDiffPanelStore } from "../../diffPanelStore";
-import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
+import {
+  nextFileRevealRequestId,
+  rightPanelHostRef,
+  useRightPanelStore,
+} from "../../rightPanelStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import {
   closeThreadOverlay,
@@ -26,6 +30,7 @@ import {
 } from "../chat/ChatOverlayHosts";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { isCodeSearchEscape } from "./fileEditorDismissal";
 import { FileLinkOpenerContext } from "./fileLinkOpener";
 import {
   isMarkdownPreviewFile,
@@ -40,7 +45,6 @@ const filePreviewDialogAtom = makeThreadOverlayAtom<{
   readonly line: number | undefined;
   readonly revealRequestId: number;
 }>("file-preview-dialog");
-let lastRevealRequestId = 0;
 
 interface Opener {
   readonly element: Element | null;
@@ -71,7 +75,7 @@ function refocusOpener({ element, focusVisible }: Opener): false {
 }
 
 /** Focus starts on the header, and only a key press opens the code's search, so pass it on. */
-function passFindToCode(
+export function passFindToCode(
   { target, currentTarget, nativeEvent }: ReactKeyboardEvent<HTMLElement>,
   keybindings: ResolvedKeybindingsConfig,
 ) {
@@ -110,7 +114,7 @@ export function openFileLinkFromChat(
   panels.markUserAction(hostRef);
   appAtomRegistry.set(filePreviewDialogAtom, {
     threadKey: scopedThreadKey(hostRef),
-    value: { relativePath, line, revealRequestId: ++lastRevealRequestId },
+    value: { relativePath, line, revealRequestId: nextFileRevealRequestId() },
   });
 }
 
@@ -196,11 +200,7 @@ export function FilePreviewDialogHost(props: {
       open={open}
       onOpenChange={(nextOpen, eventDetails) => {
         if (nextOpen) return;
-        // An Escape used in the code's search box closed the search. The code text marks every
-        // Escape as used, even with nothing to close, so that alone must not keep the file open.
-        const [source = null] = eventDetails.event.composedPath();
-        const inSearch = isElementOfAnyWindow(source) && source.closest("[data-search-panel]");
-        if (eventDetails.reason === "escape-key" && eventDetails.event.defaultPrevented && inSearch)
+        if (eventDetails.reason === "escape-key" && isCodeSearchEscape(eventDetails.event))
           return eventDetails.cancel();
         // A link clicked in the dialog may still be looking up its file; it must not reopen this.
         useRightPanelStore.getState().markUserAction(threadRef);
