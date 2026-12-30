@@ -16,6 +16,7 @@ import { lazyPanel } from "../../lib/lazyPanel";
 import { isElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { FILE_PREVIEW_DIALOG_ID } from "../../lib/previewFocus";
 import { isMacPlatform } from "../../lib/utils";
+import { useDiffPanelStore } from "../../diffPanelStore";
 import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import {
@@ -253,6 +254,10 @@ export function FilePreviewDialogHost(props: {
                   onPendingChange={props.onPendingChange}
                   selectedFilePending={props.pendingSurfaceIds.has(`file:${file.relativePath}`)}
                   workspaceMutationId={props.workspaceMutationId}
+                  onOpenCommit={(commitSha) => {
+                    useDiffPanelStore.getState().selectCommit(threadRef, commitSha, null);
+                    useRightPanelStore.getState().open(threadRef, "diff");
+                  }}
                 />
               </Suspense>
             </FileLinkOpenerContext>

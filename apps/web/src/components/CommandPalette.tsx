@@ -197,8 +197,12 @@ import {
   ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
+  selectActiveRightPanelSurface,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
+import { clipboardAbsoluteFilePath, clipboardRelativeFilePath } from "../git/filePathClipboard";
+import { useFileBlameStore } from "../git/fileBlameStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -981,6 +985,18 @@ function OpenCommandPaletteDialog(props: {
       : null;
   const activeThreadPreviewOpen = useRightPanelStore(
     (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
+  );
+  const activeFileSurface = useRightPanelStore((state) =>
+    selectActiveRightPanelSurface(state.byThreadKey, previewPanelThreadRef),
+  );
+  const activeFilePath =
+    activeFileSurface?.kind === "file" && activeFileSurface.attachment === undefined
+      ? activeFileSurface.relativePath
+      : null;
+  const activeFileBlameOpen = useFileBlameStore((state) =>
+    previewPanelThreadRef === null || activeFilePath === null
+      ? false
+      : state.pathByThreadKey[scopedThreadKey(previewPanelThreadRef)] === activeFilePath,
   );
   const supportsThreadFind =
     environments.find((environment) => environment.environmentId === activeThread?.environmentId)
@@ -1874,6 +1890,51 @@ function OpenCommandPaletteDialog(props: {
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
         useRightPanelStore.getState().open(threadRef, "pull-requests");
+      },
+    });
+  }
+
+  if (activeFilePath !== null && currentProjectCwd !== null && previewPanelThreadRef !== null) {
+    const threadKey = scopedThreadKey(previewPanelThreadRef);
+    const copyPalettePath = async (kind: "relative" | "absolute") => {
+      try {
+        await writeTextToClipboard(
+          kind === "relative"
+            ? clipboardRelativeFilePath(activeFilePath)
+            : clipboardAbsoluteFilePath(currentProjectCwd, activeFilePath),
+        );
+      } catch (error) {
+        toastManager.add({
+          type: "error",
+          title: gt`Failed to copy path`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+        });
+      }
+    };
+    actionItems.push({
+      kind: "action",
+      value: "action:copy-relative-path",
+      searchTerms: ["copy", "relative", "path", "file"],
+      title: gt`Copy relative path`,
+      icon: <FileSearchIcon className={ITEM_ICON_CLASS} />,
+      run: () => copyPalettePath("relative"),
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:copy-absolute-path",
+      searchTerms: ["copy", "absolute", "path", "file"],
+      title: gt`Copy absolute path`,
+      icon: <FileSearchIcon className={ITEM_ICON_CLASS} />,
+      run: () => copyPalettePath("absolute"),
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:toggle-git-blame",
+      searchTerms: ["git", "blame", "annotate", "authors"],
+      title: activeFileBlameOpen ? gt`Close annotations` : gt`Annotate with Git Blame`,
+      icon: <FileSearchIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useFileBlameStore.getState().toggle(threadKey, activeFilePath);
       },
     });
   }

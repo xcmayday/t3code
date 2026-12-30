@@ -1,5 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
+import { useFileBlameStore } from "~/git/fileBlameStore";
 import {
   DownloadIcon,
   CopyIcon,
@@ -67,6 +69,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -121,6 +124,22 @@ import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
+import { FileBlameLayout } from "~/git/FileBlameGutter";
+import { buildFileEditorContextMenuItems } from "~/git/fileEditorContextMenu";
+import {
+  readFileEditorEditState,
+  runFileEditorCopy,
+  runFileEditorCut,
+  runFileEditorPaste,
+  runFileEditorSelectAll,
+} from "./fileEditorEditCommands";
+import { clipboardAbsoluteFilePath, clipboardRelativeFilePath } from "~/git/filePathClipboard";
+import { readLocalApi } from "~/localApi";
+import { contextMenuSourceOf } from "~/contextMenuSource";
+import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { reviewEnvironment } from "~/state/review";
+import { useEnvironmentQuery } from "~/state/query";
+import { useDiffPanelStore } from "~/diffPanelStore";
 import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
@@ -221,6 +240,7 @@ interface FilePreviewPanelProps {
   onPendingChange: (relativePath: string, pending: boolean) => void;
   selectedFilePending: boolean;
   workspaceMutationId: string | null;
+  onOpenCommit?: ((commitSha: string) => void) | undefined;
 }
 
 const MermaidFilePreview = lazy(() =>
@@ -1601,6 +1621,7 @@ function FilePreviewPanelContent({
   onPendingChange,
   selectedFilePending,
   workspaceMutationId,
+  onOpenCommit,
 }: FilePreviewPanelProps) {
   const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
     if (pending) useRightPanelStore.getState().keepFile(threadRef, path);
@@ -1638,6 +1659,12 @@ function FilePreviewPanelContent({
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.shellRevealInFileManager === true,
   );
+  const reviewBlameSupported = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.reviewBlame === true,
+  );
+  const threadKey = scopedThreadKey(threadRef);
+  const blamePath = useFileBlameStore((state) => state.pathByThreadKey[threadKey]);
   const environmentHttpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
   const previewAvailable = usePreviewAvailable(environmentId);
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
@@ -1887,6 +1914,100 @@ function FilePreviewPanelContent({
       : relativePath && attachment === undefined
         ? resolvePathLinkTarget(relativePath, cwd)
         : null;
+  const blameOpen =
+    previewPath !== null && blamePath === previewPath && attachment === undefined && !isHostFile;
+  const canBlameFile =
+    previewPath !== null &&
+    attachment === undefined &&
+    !isHostFile &&
+    reviewBlameSupported &&
+    (showsRawText || showsLargeText);
+  const blameQuery = useEnvironmentQuery(
+    blameOpen && canBlameFile
+      ? reviewEnvironment.blame({
+          environmentId,
+          input: { cwd, path: previewPath },
+        })
+      : null,
+  );
+  const openBlameCommit = (commitSha: string) => {
+    if (onOpenCommit) {
+      onOpenCommit(commitSha);
+      return;
+    }
+    useDiffPanelStore.getState().selectCommit(threadRef, commitSha, null);
+    useRightPanelStore.getState().open(threadRef, "diff");
+  };
+  const copyEditorPath = async (kind: "relative" | "absolute") => {
+    if (previewPath === null) return;
+    const value =
+      kind === "relative"
+        ? clipboardRelativeFilePath(previewPath)
+        : clipboardAbsoluteFilePath(cwd, previewPath);
+    try {
+      await writeTextToClipboard(value);
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: m(msg("Failed to copy path")),
+        description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+      });
+    }
+  };
+  const showFileEditorContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (previewPath === null || attachment !== undefined) return;
+    const editState = readFileEditorEditState(event.nativeEvent);
+    const items = buildFileEditorContextMenuItems({
+      canCut: editState.editable && editState.hasSelection,
+      canCopy: editState.hasSelection,
+      canPaste: editState.editable,
+      canSelectAll: true,
+      canCopyRelative: !isHostFile,
+      canCopyAbsolute: absolutePath !== null,
+      canBlame: canBlameFile,
+      blameOpen,
+      resolve: m,
+    });
+    if (items.length === 0) return;
+    const api = readLocalApi();
+    if (api === undefined) return;
+    event.preventDefault();
+    void api.contextMenu
+      .show(items, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event))
+      .then((clicked) => {
+        if (clicked === "cut") {
+          void runFileEditorCut(editState).catch((error: unknown) => {
+            toastManager.add({
+              type: "error",
+              title: m(msg("Failed to cut")),
+              description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+            });
+          });
+        }
+        if (clicked === "copy") {
+          void runFileEditorCopy(editState).catch((error: unknown) => {
+            toastManager.add({
+              type: "error",
+              title: m(msg("Failed to copy")),
+              description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+            });
+          });
+        }
+        if (clicked === "paste") {
+          void runFileEditorPaste(editState).catch((error: unknown) => {
+            toastManager.add({
+              type: "error",
+              title: m(msg("Failed to paste")),
+              description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+            });
+          });
+        }
+        if (clicked === "select-all") runFileEditorSelectAll(editState);
+        if (clicked === "copy-relative-path") void copyEditorPath("relative");
+        if (clicked === "copy-absolute-path") void copyEditorPath("absolute");
+        if (clicked === "toggle-blame") useFileBlameStore.getState().toggle(threadKey, previewPath);
+      });
+  };
   const downloadFile = useFileDownload(environmentId);
   // PDFs, large text, and binary or document files render their own Save button.
   const rendersOwnSave = isPdf || showsLargeText || rendersDocumentPreview;
@@ -2198,6 +2319,7 @@ function FilePreviewPanelContent({
                 : "hidden",
             keptDocuments.length > 0 && previewPath && "relative",
           )}
+          onContextMenu={showFileEditorContextMenu}
         >
           {keptDocuments.map((path) => {
             const shown = path === previewPath;
@@ -2300,26 +2422,35 @@ function FilePreviewPanelContent({
               refreshRevision={fileRefreshRevision}
             />
           ) : relativePath && absolutePath && showsLargeText ? (
-            <WorkspaceLargeTextPreview
-              key={`${threadRef.threadId}:${absolutePath}:${renderTable}:${renderMarkdown}:${fileRefreshRevision}`}
-              environmentId={environmentId}
-              threadRef={threadRef}
-              absolutePath={absolutePath}
-              draftCwd={draft ? cwd : null}
-              name={relativePath}
-              delimiter={renderTable ? tableDelimiter : null}
-              markdownCwd={renderMarkdown ? cwd : null}
-              copyContents={copyLargeText}
-              preview={file.data?.contents ?? ""}
-              sizeBytes={file.data?.byteLength ?? 0}
-              onPostRender={(complete) => fileLineReveal("codeView", complete)}
-              workspaceMutationId={workspaceMutationId}
-              refreshRevision={fileRefreshRevision}
-              revealLine={revealLine}
-              revealRequestId={revealRequestId}
-              wordWrap={wordWrap}
-              onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
-            />
+            <FileBlameLayout
+              open={blameOpen && canBlameFile}
+              blame={blameQuery.data}
+              pending={blameQuery.isPending}
+              error={blameQuery.error}
+              dirty={selectedFilePending}
+              onOpenCommit={openBlameCommit}
+            >
+              <WorkspaceLargeTextPreview
+                key={`${threadRef.threadId}:${absolutePath}:${renderTable}:${renderMarkdown}:${fileRefreshRevision}`}
+                environmentId={environmentId}
+                threadRef={threadRef}
+                absolutePath={absolutePath}
+                draftCwd={draft ? cwd : null}
+                name={relativePath}
+                delimiter={renderTable ? tableDelimiter : null}
+                markdownCwd={renderMarkdown ? cwd : null}
+                copyContents={copyLargeText}
+                preview={file.data?.contents ?? ""}
+                sizeBytes={file.data?.byteLength ?? 0}
+                onPostRender={(complete) => fileLineReveal("codeView", complete)}
+                workspaceMutationId={workspaceMutationId}
+                refreshRevision={fileRefreshRevision}
+                revealLine={revealLine}
+                revealRequestId={revealRequestId}
+                wordWrap={wordWrap}
+                onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
+              />
+            </FileBlameLayout>
           ) : relativePath &&
             absolutePath &&
             (isDocument || file.readError?.failure === "binary_file") ? (
@@ -2406,33 +2537,51 @@ function FilePreviewPanelContent({
               file.data.readOnly === true ||
               isHostFile ||
               !canWriteFiles ? (
-              <WorkspaceSourcePreview
-                key={`${threadRef.threadId}:${relativePath}`}
-                cwd={cwd}
-                name={relativePath}
-                text={file.data.contents}
-                onPostRender={fileLineReveal("codeView")}
-                wordWrap={wordWrap}
-                onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
-              />
-            ) : (
-              <DiffWorkerPoolProvider>
-                <EditableFileSurface
-                  key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
-                  environmentId={environmentId}
-                  projectId={projectId}
+              <FileBlameLayout
+                open={blameOpen && canBlameFile}
+                blame={blameQuery.data}
+                pending={blameQuery.isPending}
+                error={blameQuery.error}
+                dirty={selectedFilePending}
+                onOpenCommit={openBlameCommit}
+              >
+                <WorkspaceSourcePreview
+                  key={`${threadRef.threadId}:${relativePath}`}
                   cwd={cwd}
-                  relativePath={relativePath}
-                  composerDraftTarget={composerDraftTarget}
-                  contents={file.data.contents}
-                  resolvedTheme={resolvedTheme}
-                  revealRequestId={revealRequestId}
+                  name={relativePath}
+                  text={file.data.contents}
+                  onPostRender={fileLineReveal("codeView")}
                   wordWrap={wordWrap}
-                  onPostRender={fileLineReveal("virtualizer")}
-                  onPendingChange={handlePendingChange}
-                  onEditorChange={handleEditorChangeStable}
+                  onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
                 />
-              </DiffWorkerPoolProvider>
+              </FileBlameLayout>
+            ) : (
+              <FileBlameLayout
+                open={blameOpen && canBlameFile}
+                blame={blameQuery.data}
+                pending={blameQuery.isPending}
+                error={blameQuery.error}
+                dirty={selectedFilePending}
+                onOpenCommit={openBlameCommit}
+              >
+                <DiffWorkerPoolProvider>
+                  <EditableFileSurface
+                    key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
+                    environmentId={environmentId}
+                    projectId={projectId}
+                    cwd={cwd}
+                    relativePath={relativePath}
+                    composerDraftTarget={composerDraftTarget}
+                    contents={file.data.contents}
+                    resolvedTheme={resolvedTheme}
+                    revealRequestId={revealRequestId}
+                    wordWrap={wordWrap}
+                    onPostRender={fileLineReveal("virtualizer")}
+                    onPendingChange={handlePendingChange}
+                    onEditorChange={handleEditorChangeStable}
+                  />
+                </DiffWorkerPoolProvider>
+              </FileBlameLayout>
             )
           ) : null}
         </div>
@@ -2458,6 +2607,14 @@ function FilePreviewPanelContent({
                 }
                 selectedPathRevealId={revealRequestId}
                 onOpenFile={onOpenFile}
+                {...(reviewBlameSupported && hostFolderPath === null
+                  ? {
+                      onAnnotateFile: (path: string) => {
+                        onOpenFile(path);
+                        useFileBlameStore.getState().enable(threadKey, path);
+                      },
+                    }
+                  : {})}
                 onOpenFilePreview={(path) => {
                   setRenderMarkdownPreferred(true);
                   onOpenFile(path);

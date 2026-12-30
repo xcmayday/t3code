@@ -195,6 +195,8 @@ import {
   ReviewBranchCommitsResult,
   ReviewHistoryInput,
   ReviewHistoryResult,
+  ReviewFileBlameInput,
+  ReviewFileBlameResult,
   ReviewDiffFileContentsInput,
   ReviewDiffFileContentsResult,
   ReviewDiffPreviewError,
@@ -618,6 +620,7 @@ export const WS_METHODS = {
 
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewListHistory: "review.listHistory",
+  reviewGetFileBlame: "review.getFileBlame",
   reviewGetDiffPreview: "review.getDiffPreview",
   reviewGetDiffFileContents: "review.getDiffFileContents",
 
@@ -2195,6 +2198,12 @@ const WsReviewListHistoryRpc = Rpc.make(WS_METHODS.reviewListHistory, {
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
+const WsReviewGetFileBlameRpc = Rpc.make(WS_METHODS.reviewGetFileBlame, {
+  payload: ReviewFileBlameInput,
+  success: ReviewFileBlameResult,
+  error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
+});
+
 const WsReviewGetDiffPreviewRpc = Rpc.make(WS_METHODS.reviewGetDiffPreview, {
   payload: ReviewDiffPreviewInput,
   success: ReviewDiffPreviewResult,
@@ -3029,6 +3038,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsInitRpc,
   WsReviewGetBranchCommitsRpc,
   WsReviewListHistoryRpc,
+  WsReviewGetFileBlameRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,
   WsTerminalOpenRpc,

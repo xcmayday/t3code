@@ -105,6 +105,29 @@ export const ReviewHistoryResult = Schema.Struct({
 });
 export type ReviewHistoryResult = typeof ReviewHistoryResult.Type;
 
+export const REVIEW_BLAME_MAX_LINES = 20_000;
+
+export const ReviewFileBlameInput = Schema.Struct({
+  cwd: NonBlankString,
+  path: Schema.NonEmptyString.check(Schema.isMaxLength(4_096)),
+});
+export type ReviewFileBlameInput = typeof ReviewFileBlameInput.Type;
+
+export const ReviewFileBlameCommit = Schema.Struct({
+  sha: Schema.String,
+  author: Schema.String,
+  authoredAt: Schema.String,
+  subject: Schema.String,
+});
+export type ReviewFileBlameCommit = typeof ReviewFileBlameCommit.Type;
+
+export const ReviewFileBlameResult = Schema.Struct({
+  commits: Schema.Array(ReviewFileBlameCommit),
+  /** One commit index per file line, in file order. */
+  lines: Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+});
+export type ReviewFileBlameResult = typeof ReviewFileBlameResult.Type;
+
 export const ReviewDiffPreviewSourceKind = Schema.Literals([
   "working-tree",
   "branch-range",

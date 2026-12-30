@@ -321,11 +321,14 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       useRightPanelStore.getState().moveSurfaces(activeThreadRef, surfaceIds, targetId);
   };
   const moveRightPanelSurfacesStable = useStableCallback(moveRightPanelSurfaces);
-  const copyRightPanelFilePath = (relativePath: string) => {
+  const copyRightPanelFilePath = (relativePath: string, kind: "relative" | "absolute") => {
     const cwd = gitCwd ?? activeProjectCwd;
-    const clipboardPath = formatFilePathForClipboard(
-      cwd ? resolveWorkspaceFilePath(relativePath, cwd) : relativePath,
-    );
+    const clipboardPath =
+      kind === "relative"
+        ? relativePath.replaceAll("\\", "/")
+        : formatFilePathForClipboard(
+            cwd ? resolveWorkspaceFilePath(relativePath, cwd) : relativePath,
+          );
     void writeTextToClipboard(clipboardPath).then(undefined, (error) => {
       toastManager.add(
         stackedThreadToast({

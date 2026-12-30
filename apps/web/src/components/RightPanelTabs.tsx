@@ -169,7 +169,7 @@ export interface RightPanelTabsProps {
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
   onCloseAllSurfaces: () => void;
   onMoveSurfaces?: (surfaceIds: readonly string[], targetId: string) => void;
-  onCopyFilePath: (relativePath: string) => void;
+  onCopyFilePath: (relativePath: string, kind: "relative" | "absolute") => void;
   onDuplicateBrowser?: (surface: RightPanelSurface) => void;
   onAddBrowser: () => void;
   /** Keep separate from the DOM click handler so a MouseEvent cannot become a profile id. */
@@ -262,7 +262,8 @@ type TabContextMenuAction =
   | "open-in-main-view"
   | "keep-open"
   | "rename"
-  | "copy-path"
+  | "copy-relative-path"
+  | "copy-absolute-path"
   | "duplicate"
   | "toggle-mute"
   | "close"
@@ -1556,7 +1557,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (surface.kind === "device" && props.onRenameDevice)
       items.push({ id: "rename", label: gt`Rename` });
     if (surface.kind === "file" && surface.attachment === undefined) {
-      items.push({ id: "copy-path", label: gt`Copy path` });
+      items.push({ id: "copy-relative-path", label: gt`Copy relative path` });
+      items.push({ id: "copy-absolute-path", label: gt`Copy absolute path` });
     }
     const menuPreviewTabId = previewTabIdOf(surface, props.previewSessions);
     const menuOverlay = menuPreviewTabId ? (props.desktopByTabId[menuPreviewTabId] ?? null) : null;
@@ -1618,9 +1620,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       case "rename":
         setRenamingDevice(surface.id);
         break;
-      case "copy-path":
+      case "copy-relative-path":
+      case "copy-absolute-path":
         if (surface.kind === "file" && surface.attachment === undefined) {
-          props.onCopyFilePath(surface.relativePath);
+          props.onCopyFilePath(
+            surface.relativePath,
+            action === "copy-relative-path" ? "relative" : "absolute",
+          );
         }
         break;
       case "duplicate":

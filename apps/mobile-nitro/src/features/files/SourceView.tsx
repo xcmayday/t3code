@@ -51,18 +51,23 @@ export function SourceView(props: {
   readonly extraBottomInset?: number;
   readonly refreshing?: boolean;
   readonly onRefresh?: () => void;
+  readonly blameLabels?: ReadonlyArray<string> | undefined;
 }) {
-  const { path, contents, notice, initialLine, selectedRowIds, onPressLine } = props;
+  const { path, contents, notice, initialLine, selectedRowIds, onPressLine, blameLabels } = props;
   const lines = useMemo(() => splitSourceFileLines(contents), [contents]);
   const data = useMemo((): NativeReviewDiffData => {
-    const rows: NativeReviewDiffRow[] = lines.map((line, index) => ({
-      kind: "line",
-      id: sourceLineRowId(index),
-      fileId: SOURCE_FILE_ID,
-      content: line.replace(/\t/g, "    "),
-      change: "context",
-      newLineNumber: index + 1,
-    }));
+    const rows: NativeReviewDiffRow[] = lines.map((line, index) => {
+      const blame = blameLabels?.[index];
+      const source = line.replace(/\t/g, "    ");
+      return {
+        kind: "line",
+        id: sourceLineRowId(index),
+        fileId: SOURCE_FILE_ID,
+        content: blame ? `${blame.padEnd(32, " ")} ${source}` : source,
+        change: "context",
+        newLineNumber: index + 1,
+      };
+    });
     if (notice !== undefined) {
       rows.unshift({ kind: "notice", id: "source-notice", text: notice, tone: "warning" });
     }
@@ -84,7 +89,7 @@ export function SourceView(props: {
       additions: 0,
       deletions: 0,
     };
-  }, [path, contents, lines, notice]);
+  }, [path, contents, lines, notice, blameLabels]);
   const targetIndex =
     initialLine !== undefined && initialLine > 0
       ? Math.min(Math.floor(initialLine) - 1, Math.max(0, lines.length - 1))

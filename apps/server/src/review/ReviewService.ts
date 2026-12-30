@@ -15,6 +15,8 @@ import type {
   ReviewDiffPreviewResult,
   ReviewHistoryInput,
   ReviewHistoryResult,
+  ReviewFileBlameInput,
+  ReviewFileBlameResult,
 } from "@t3tools/contracts/review";
 import { VcsRepositoryDetectionError, VcsUnsupportedOperationError } from "@t3tools/contracts/vcs";
 
@@ -22,11 +24,13 @@ import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as KnownWorkspaces from "../workspace/KnownWorkspaces.ts";
+import { getReviewFileBlame } from "./ReviewBlame.ts";
 import { listReviewHistory } from "./ReviewHistory.ts";
 
 const WORKSPACE_BOUND_SUBJECTS = {
   "ReviewService.getBranchCommits": "commit list",
   "ReviewService.listHistory": "history list",
+  "ReviewService.getFileBlame": "file blame",
   "ReviewService.getDiffPreview": "diff preview",
   "ReviewService.getDiffFileContents": "diff file contents",
 } as const;
@@ -40,6 +44,9 @@ export class ReviewService extends Context.Service<
     readonly listHistory: (
       input: ReviewHistoryInput,
     ) => Effect.Effect<ReviewHistoryResult, ReviewDiffPreviewError>;
+    readonly getFileBlame: (
+      input: ReviewFileBlameInput,
+    ) => Effect.Effect<ReviewFileBlameResult, ReviewDiffPreviewError>;
     readonly getDiffPreview: (
       input: ReviewDiffPreviewInput,
     ) => Effect.Effect<ReviewDiffPreviewResult, ReviewDiffPreviewError>;
@@ -133,6 +140,29 @@ export const make = Effect.gen(function* () {
     return yield* listReviewHistory(git, input);
   });
 
+  const getFileBlame: ReviewService["Service"]["getFileBlame"] = Effect.fn(
+    "ReviewService.getFileBlame",
+  )(function* (input) {
+    yield* assertWorkspaceBoundCwd("ReviewService.getFileBlame", input.cwd);
+
+    const handle = yield* vcsRegistry.detect({ cwd: input.cwd, requestedKind: "auto" });
+    if (!handle) {
+      return yield* new VcsUnsupportedOperationError({
+        operation: "ReviewService.getFileBlame",
+        kind: "unknown",
+        detail: "Review blame requires a Git repository.",
+      });
+    }
+    if (handle.kind !== "git") {
+      return yield* new VcsUnsupportedOperationError({
+        operation: "ReviewService.getFileBlame",
+        kind: handle.kind,
+        detail: "Review blame requires a Git repository.",
+      });
+    }
+    return yield* getReviewFileBlame(git, input);
+  });
+
   const getDiffPreview: ReviewService["Service"]["getDiffPreview"] = Effect.fn(
     "ReviewService.getDiffPreview",
   )(function* (input) {
@@ -170,6 +200,7 @@ export const make = Effect.gen(function* () {
   return ReviewService.of({
     getBranchCommits,
     listHistory,
+    getFileBlame,
     getDiffPreview,
     getDiffFileContents,
   });

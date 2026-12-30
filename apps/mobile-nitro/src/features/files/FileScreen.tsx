@@ -40,6 +40,15 @@ import { useAssetUrl } from "../../state/assets.ts";
 import { useFilesystemReadAccess } from "../../state/filesystem.ts";
 import { formatQueryError } from "../../state/forge.ts";
 import { projectEnvironment } from "../../state/projects.ts";
+import { reviewEnvironment } from "../../state/review.ts";
+import { serverEnvironment } from "../../state/server.ts";
+import { useOptionalAtomValue } from "../../state/optionalAtom.ts";
+import {
+  blameCommitForLine,
+  blameLabelsForFile,
+  blameLineTitle,
+} from "@t3tools/client-runtime/git/file-blame";
+import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { addReviewComment } from "../../state/reviewComments.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -263,10 +272,22 @@ function AssetFile(props: FileProps & { readonly view: AssetViewKind }) {
           title: m(msg("File actions")),
           items: [
             {
-              id: "copy-path",
-              title: m(msg("Copy path")),
+              id: "copy-relative-path",
+              title: m(msg("Copy relative path")),
               icon: "doc.on.doc",
-              onPress: () => copyText(props.path),
+              onPress: () => copyText(props.path.replaceAll("\\", "/")),
+            },
+            {
+              id: "copy-absolute-path",
+              title: m(msg("Copy absolute path")),
+              icon: "doc.on.doc",
+              onPress: () =>
+                copyText(
+                  formatFilePathForClipboard(
+                    resolveWorkspaceFilePath(props.path, props.cwd),
+                    resolveWorkspaceFilePath(props.path, props.cwd),
+                  ),
+                ),
             },
             ...urlMenuItems(
               url,
@@ -355,6 +376,20 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
       ? [selection.pending.rowId]
       : [];
   const [quotedCount, setQuotedCount] = useState(0);
+  const [blameOpen, setBlameOpen] = useState(false);
+  const reviewBlameSupported =
+    useAtomValue(serverEnvironment.configValueAtom(threadRef.environmentId))?.environment
+      .capabilities.reviewBlame === true;
+  const blameAtom =
+    blameOpen && reviewBlameSupported
+      ? reviewEnvironment.blame({
+          environmentId: threadRef.environmentId,
+          input: { cwd, path },
+        })
+      : null;
+  const blameResult = useOptionalAtomValue(blameAtom);
+  const blame = blameResult === null ? null : AsyncResult.getOrElse(blameResult, () => null);
+  const blameLabels = blame === null ? undefined : blameLabelsForFile(blame);
   useEffect(() => {
     if (quotedCount === 0) return;
     const timer = setTimeout(() => setQuotedCount(0), 2200);
@@ -463,11 +498,27 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
         ]
       : []),
     {
-      id: "copy-path",
-      title: m(msg("Copy path")),
+      id: "copy-relative-path",
+      title: m(msg("Copy relative path")),
       icon: "doc.on.doc",
-      onPress: () => copyText(path),
+      onPress: () => copyText(path.replaceAll("\\", "/")),
     },
+    {
+      id: "copy-absolute-path",
+      title: m(msg("Copy absolute path")),
+      icon: "doc.on.doc",
+      onPress: () => copyText(formatFilePathForClipboard(absolutePath, absolutePath)),
+    },
+    ...(reviewBlameSupported
+      ? [
+          {
+            id: "toggle-blame",
+            title: blameOpen ? m(msg("Close annotations")) : m(msg("Annotate with Git Blame")),
+            icon: "person.2",
+            onPress: () => setBlameOpen((open) => !open),
+          },
+        ]
+      : []),
     ...(previewsHtml ? urlMenuItems(htmlUrl, m) : []),
     ...(file === null
       ? []
@@ -527,7 +578,17 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
             : {})}
           {...(props.line === undefined ? {} : { initialLine: props.line })}
           selectedRowIds={selectedRowIds}
-          onPressLine={onPressSourceLine}
+          blameLabels={blameLabels}
+          onPressLine={(rowId, gesture) => {
+            if (blame !== null) {
+              const lineNumber = Number(rowId.split(":").at(-1)) + 1;
+              const commit = blameCommitForLine(blame, lineNumber);
+              if (commit !== null) {
+                alert(commit.subject || commit.author, blameLineTitle(commit));
+              }
+            }
+            onPressSourceLine(rowId, gesture);
+          }}
           extraBottomInset={activeTarget !== null ? 120 : 0}
           refreshing={fileResult.waiting}
           onRefresh={refresh}

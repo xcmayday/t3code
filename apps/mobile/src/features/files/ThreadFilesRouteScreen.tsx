@@ -11,7 +11,7 @@ import {
 } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
-import { Platform, View } from "react-native";
+import { Alert, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
@@ -69,6 +69,13 @@ import { preloadWorkspaceFileContents } from "./preload-workspace-file";
 import { buildNativeSourceCommentData } from "./nativeSourceFileAdapter";
 import { prepareSourceFileDocument } from "./source-file-document";
 import { SourceFileSurface } from "./SourceFileSurface";
+import { reviewEnvironment } from "../../state/review";
+import { useEnvironmentServerConfig } from "../../state/entities";
+import {
+  blameCommitForLine,
+  blameLineTitle,
+  blameRowsForFile,
+} from "@t3tools/client-runtime/git/file-blame";
 import { ReviewSelectionActionBar } from "../review/ReviewSheet";
 import { useReviewCommentSelectionController } from "../review/useReviewCommentSelectionController";
 import { ThreadFileNavigatorPane } from "./thread-file-navigator-pane";
@@ -256,6 +263,8 @@ function FileContent(props: {
     readonly gesture: "tap" | "longPress";
   }) => void;
   readonly onRefresh?: () => Promise<void> | void;
+  readonly blameLabels?: ReadonlyArray<string> | undefined;
+  readonly blameColorIndexes?: ReadonlyArray<number> | undefined;
 }) {
   const gt = useGT();
   // The parent remounts this for another file, Refresh and Retry.
@@ -386,6 +395,8 @@ function FileContent(props: {
           headerInsetTop={props.truncated ? 0 : undefined}
           selectable={props.selectable}
           selectedRowIds={props.selectedRowIds}
+          blameLabels={props.blameLabels}
+          blameColorIndexes={props.blameColorIndexes}
           onPressLine={props.onPressLine}
           onRefresh={props.onRefresh}
         />
@@ -760,6 +771,25 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   );
   const fileData = fileQuery.data as ProjectReadFileResult | null;
   const [fileRefreshCount, setFileRefreshCount] = useState(0);
+  const [blameOpen, setBlameOpen] = useState(false);
+  const reviewBlameSupported =
+    useEnvironmentServerConfig(environmentId)?.environment.capabilities.reviewBlame === true;
+  const blameQuery = useEnvironmentQuery(
+    blameOpen &&
+      reviewBlameSupported &&
+      environmentId !== null &&
+      cwd !== null &&
+      relativePath !== null
+      ? reviewEnvironment.blame({
+          environmentId,
+          input: { cwd, path: relativePath },
+        })
+      : null,
+  );
+  const blameRows =
+    blameOpen && blameQuery.data !== null ? blameRowsForFile(blameQuery.data) : undefined;
+  const blameLabels = blameRows?.map((row) => row.label);
+  const blameColorIndexes = blameRows?.map((row) => row.colorIndex);
   const fullText = useFullFileText({
     environmentId,
     threadId,
@@ -1049,18 +1079,36 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
             }))
         : [
             {
-              id: "copy-path",
-              title: gt`Copy path`,
+              id: "copy-relative-path",
+              title: gt`Copy relative path`,
+              icon: "doc.on.doc",
+              inline: false,
+              onPress: () => copyTextWithHaptic(relativePath.replaceAll("\\", "/")),
+            } as const,
+            {
+              id: "copy-absolute-path",
+              title: gt`Copy absolute path`,
               icon: "doc.on.doc",
               inline: false,
               onPress: () =>
                 copyTextWithHaptic(
                   formatFilePathForClipboard(
-                    relativePath,
+                    resolvePathLinkTarget(relativePath, cwd ?? ""),
                     resolvePathLinkTarget(relativePath, cwd ?? ""),
                   ),
                 ),
             } as const,
+            ...(reviewBlameSupported
+              ? [
+                  {
+                    id: "toggle-blame",
+                    title: blameOpen ? gt`Close annotations` : gt`Annotate with Git Blame`,
+                    icon: "person.2",
+                    inline: false,
+                    onPress: () => setBlameOpen((open) => !open),
+                  } as const,
+                ]
+              : []),
           ]),
       fileContents !== null
         ? ({
@@ -1250,10 +1298,23 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           truncated={fileTruncated}
           selectable={selectingText}
           selectedRowIds={canQuoteLines ? commentSelection.selectedRowIds : undefined}
+          blameLabels={blameLabels}
+          blameColorIndexes={blameColorIndexes}
           onPressLine={
-            canQuoteLines
-              ? ({ rowId, gesture }) => commentSelection.pressLine(rowId, gesture)
-              : undefined
+            blameOpen && blameQuery.data !== null
+              ? ({ rowId }) => {
+                  const blame = blameQuery.data;
+                  if (blame === null) return;
+                  const lineNumber = Number(rowId.split(":").at(-1)) + 1;
+                  const commit = blameCommitForLine(blame, lineNumber);
+                  if (commit !== null) {
+                    Alert.alert(commit.subject || commit.author, blameLineTitle(commit));
+                  }
+                  if (canQuoteLines) commentSelection.pressLine(rowId, "tap");
+                }
+              : canQuoteLines
+                ? ({ rowId, gesture }) => commentSelection.pressLine(rowId, gesture)
+                : undefined
           }
           onRefresh={() => {
             setFileRefreshCount((count) => count + 1);

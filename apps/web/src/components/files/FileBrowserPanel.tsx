@@ -69,6 +69,7 @@ interface FileBrowserPanelProps {
   selectedPathRevealId: number;
   onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   onOpenFilePreview?: (relativePath: string) => void;
+  onAnnotateFile?: (relativePath: string) => void;
   /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
    * loaded folders. */
   hostFolder?: boolean;
@@ -187,6 +188,7 @@ export default function FileBrowserPanel({
   selectedPathRevealId,
   onOpenFile,
   onOpenFilePreview,
+  onAnnotateFile,
   onRefreshSelectedFile,
   workspaceMutationId,
   hostFolder = false,
@@ -281,7 +283,11 @@ export default function FileBrowserPanel({
             ...(copyFile && item.kind !== "directory"
               ? [{ id: "copy-file", label: gt`Copy file` }]
               : []),
-            { id: "copy-path", label: gt`Copy path` },
+            ...(!hostFolder ? [{ id: "copy-relative-path", label: gt`Copy relative path` }] : []),
+            { id: "copy-absolute-path", label: gt`Copy absolute path` },
+            ...(isFile && onAnnotateFile && !hostFolder
+              ? [{ id: "annotate-blame", label: gt`Annotate with Git Blame` }]
+              : []),
             { id: "copy-mention", label: gt`Copy mention` },
             { id: "add-to-chat", label: gt`Add to chat` },
           ],
@@ -312,10 +318,24 @@ export default function FileBrowserPanel({
           copyFile?.(cwd, projectPanelPath(relativePath));
           return;
         }
-        if (clicked === "copy-path" || clicked === "copy-mention") {
-          const copyingPath = clicked === "copy-path";
+        if (clicked === "annotate-blame") {
+          onAnnotateFile?.(panelPath(relativePath));
+          return;
+        }
+        if (
+          clicked === "copy-relative-path" ||
+          clicked === "copy-absolute-path" ||
+          clicked === "copy-mention"
+        ) {
+          const copyingPath = clicked !== "copy-mention";
           try {
-            await writeTextToClipboard(copyingPath ? joinHostPath(cwd, relativePath) : mention);
+            await writeTextToClipboard(
+              clicked === "copy-relative-path"
+                ? relativePath.replaceAll("\\", "/")
+                : clicked === "copy-absolute-path"
+                  ? joinHostPath(cwd, relativePath)
+                  : mention,
+            );
           } catch (error) {
             toastManager.add({
               type: "error",

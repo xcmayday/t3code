@@ -246,6 +246,10 @@ function FilePanel(
       onPendingChange={files.onPendingChange}
       selectedFilePending={surface.kind === "file" && files.pendingSurfaceIds.has(surface.id)}
       workspaceMutationId={shown ? props.workspaceMutationId : workspaceMutationId}
+      onOpenCommit={(commitSha) => {
+        useDiffPanelStore.getState().selectCommit(threadRef, commitSha, null);
+        useRightPanelStore.getState().open(threadRef, "diff");
+      }}
     />
   );
 }

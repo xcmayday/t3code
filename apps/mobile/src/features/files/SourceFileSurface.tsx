@@ -28,6 +28,27 @@ import { createNativeReviewDiffTheme } from "../review/nativeReviewDiffAdapter";
 import { renderVisibleWhitespace } from "../review/reviewDiffRendering";
 import type { HighlightedToken } from "../../lib/highlights";
 import { cn } from "../../lib/cn";
+
+const BLAME_COLOR_CLASS = [
+  "bg-primary/15",
+  "bg-warning/20",
+  "bg-primary/10",
+  "bg-warning/10",
+  "bg-primary/20",
+  "bg-warning/15",
+  "bg-primary/5",
+  "bg-warning/5",
+] as const;
+
+/**
+ * 按提交颜色档位取出移动端 Blame 行背景。
+ * @param colorIndex 颜色下标
+ * @returns 背景 class；没有档位时返回空串
+ */
+function blameColorClass(colorIndex: number | undefined): string {
+  if (colorIndex === undefined) return "";
+  return BLAME_COLOR_CLASS[colorIndex % BLAME_COLOR_CLASS.length] ?? "";
+}
 import type { ResolvedMobileCodeSurface } from "../../lib/appearancePreferences";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -54,6 +75,8 @@ interface SourceFileSurfaceProps {
   readonly headerInsetTop?: number;
   readonly selectable?: boolean;
   readonly selectedRowIds?: ReadonlyArray<string>;
+  readonly blameLabels?: ReadonlyArray<string> | undefined;
+  readonly blameColorIndexes?: ReadonlyArray<number> | undefined;
   readonly onPressLine?: (input: {
     readonly rowId: string;
     readonly gesture: "tap" | "longPress";
@@ -70,6 +93,8 @@ const HighlightedSourceLine = function HighlightedSourceLine(props: {
   readonly tokens: ReadonlyArray<HighlightedToken> | null;
   readonly highlighted: boolean;
   readonly wordBreak: boolean;
+  readonly blameLabel?: string | undefined;
+  readonly blameColorIndex?: number | undefined;
   readonly onPress?: () => void;
   readonly onLongPress?: () => void;
 }) {
@@ -80,6 +105,22 @@ const HighlightedSourceLine = function HighlightedSourceLine(props: {
       className={cn("flex-row", props.highlighted && "bg-primary/10")}
       style={{ minHeight: props.codeSurface.rowHeight }}
     >
+      {props.blameLabel !== undefined ? (
+        <NativeText
+          className={cn(
+            "select-none px-1 font-mono text-foreground-tertiary",
+            blameColorClass(props.blameColorIndex),
+          )}
+          numberOfLines={1}
+          style={{
+            width: 168,
+            fontSize: props.codeSurface.lineNumberFontSize,
+            lineHeight: props.codeSurface.rowHeight,
+          }}
+        >
+          {props.blameLabel}
+        </NativeText>
+      ) : null}
       <NativeText
         className="select-none pr-3 text-right font-mono text-foreground-tertiary"
         style={{
@@ -327,6 +368,8 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
         tokens={tokens?.[index] ?? null}
         highlighted={hasSelection ? selectedRowIdSet.has(rowId) : index === targetIndex}
         wordBreak={codeWordBreak}
+        blameLabel={props.blameLabels?.[index]}
+        blameColorIndex={props.blameColorIndexes?.[index]}
         onPress={onPressLine ? () => onPressLine({ rowId, gesture: "tap" }) : undefined}
         onLongPress={onPressLine ? () => onPressLine({ rowId, gesture: "longPress" }) : undefined}
       />
@@ -482,7 +525,7 @@ export function SourceFileSurface(props: SourceFileSurfaceProps) {
   const NativeView = resolveNativeReviewDiffView();
   const { codeWordBreak } = useAppearanceCodeSurface();
   const surface =
-    NativeView && !codeWordBreak && !props.selectable ? (
+    NativeView && !codeWordBreak && !props.selectable && props.blameLabels === undefined ? (
       <NativeSourceFileSurface {...props} NativeView={NativeView} />
     ) : (
       <JavaScriptSourceFileSurface {...props} />
